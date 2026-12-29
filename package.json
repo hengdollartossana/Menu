@@ -1,0 +1,24 @@
+{
+  "name": "cafe-ordering",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "pnpm --filter @cafe/shared build && pnpm --filter @cafe/api --filter @cafe/web build",
+    "dev": "pnpm --filter @cafe/shared build && pnpm --parallel -r dev",
+    "typecheck": "pnpm --filter @cafe/shared build && pnpm -r typecheck",
+    "test": "pnpm --filter @cafe/shared build && pnpm -r test",
+    "db:generate": "pnpm --filter @cafe/shared build && pnpm --filter @cafe/api db:generate",
+    "db:migrate": "pnpm --filter @cafe/shared build && pnpm --filter @cafe/api db:migrate",
+    "db:seed": "pnpm --filter @cafe/shared build && pnpm --filter @cafe/api db:seed",
+    "admin:create": "pnpm --filter @cafe/shared build && pnpm --filter @cafe/api admin:create",
+    "telegram:webhook": "pnpm --filter @cafe/shared build && pnpm --filter @cafe/api telegram:webhook"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
