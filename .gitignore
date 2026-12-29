@@ -7,3 +7,5 @@ dist/
 next-env.d.ts
 apps/api/uploads/
 .DS_Store
+# Written by next dev
+apps/web/AGENTS.md
