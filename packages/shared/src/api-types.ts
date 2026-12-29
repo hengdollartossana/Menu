@@ -1,0 +1,181 @@
+import type { DiscountType } from './discounts.js';
+import type { Actor, OrderStatus } from './status.js';
+
+export type ErrorCode =
+  | 'INVALID_INPUT'
+  | 'NOT_FOUND'
+  | 'UNAUTHORIZED'
+  | 'TOO_MANY_REQUESTS'
+  | 'TABLE_NOT_FOUND'
+  | 'OUTSIDE_ZONE'
+  | 'NOT_ACCEPTING_ORDERS'
+  | 'ITEM_UNAVAILABLE'
+  | 'PRICE_CHANGED'
+  | 'TOO_MANY_OPEN_ORDERS'
+  | 'STATUS_CHANGED'
+  | 'IN_USE'
+  | 'TELEGRAM_FAILED'
+  | 'BAD_IMAGE'
+  | 'INTERNAL';
+
+export interface ApiError {
+  code: ErrorCode;
+  message: string;
+}
+
+export interface ZoneCheck {
+  inside: boolean;
+  distanceM: number;
+  radiusM: number;
+}
+
+export interface PriceTag {
+  priceCents: number;
+  priceKhr: number;
+  /** Present when a discount is running. The two fields above are already discounted. */
+  discount: { type: DiscountType; value: number; originalCents: number } | null;
+}
+
+export interface MenuProduct extends PriceTag {
+  id: string;
+  categoryId: string;
+  nameEn: string;
+  nameKm: string;
+  descriptionEn: string;
+  descriptionKm: string;
+  imageUrl: string | null;
+  available: boolean;
+}
+
+export interface MenuCategory {
+  id: string;
+  nameEn: string;
+  nameKm: string;
+}
+
+export interface Menu {
+  table: { label: string };
+  acceptingOrders: boolean;
+  categories: MenuCategory[];
+  products: MenuProduct[];
+}
+
+export interface QuoteLine {
+  productId: string;
+  nameEn: string;
+  nameKm: string;
+  imageUrl: string | null;
+  quantity: number;
+  unitPriceCents: number;
+  /** Before the discount. */
+  lineCents: number;
+  discountCents: number;
+  discount: { type: DiscountType; value: number } | null;
+}
+
+export interface Quote {
+  lines: QuoteLine[];
+  /** Products that were in the request but are sold out or gone. */
+  unavailableIds: string[];
+  subtotalCents: number;
+  discountCents: number;
+  totalCents: number;
+  totalKhr: number;
+}
+
+export interface OrderView {
+  number: number;
+  tableLabel: string;
+  status: OrderStatus;
+  createdAt: string;
+  expiresAt: string;
+  expireMinutes: number;
+  approvedAt: string | null;
+  cookingAt: string | null;
+  readyAt: string | null;
+  cafePhone: string;
+  items: Omit<QuoteLine, 'imageUrl'>[];
+  totalCents: number;
+  totalKhr: number;
+}
+
+export interface CustomerIdentity {
+  /** False until a Telegram login client is configured on the server. */
+  telegramLogin: boolean;
+  telegramName: string | null;
+}
+
+export interface AdminOrder {
+  id: string;
+  number: number;
+  status: OrderStatus;
+  tableLabel: string;
+  customerName: string;
+  phone: string;
+  telegramName: string | null;
+  distanceM: number;
+  createdAt: string;
+  totalCents: number;
+  totalKhr: number;
+  /** False when the message to the staff group couldn't be sent. */
+  inTelegram: boolean;
+  items: { nameEn: string; quantity: number; lineCents: number; discountCents: number; discount: QuoteLine['discount'] }[];
+  events: { status: OrderStatus; actor: Actor; actorName: string | null; at: string }[];
+}
+
+export interface AdminProduct {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  nameEn: string;
+  nameKm: string;
+  descriptionEn: string;
+  descriptionKm: string;
+  priceCents: number;
+  priceKhr: number;
+  imageUrl: string | null;
+  available: boolean;
+  discount: { type: DiscountType; value: number } | null;
+}
+
+export interface AdminCategory extends MenuCategory {
+  position: number;
+  productCount: number;
+}
+
+export interface AdminDiscount {
+  id: string;
+  name: string;
+  type: DiscountType;
+  value: number;
+  productId: string | null;
+  categoryId: string | null;
+  appliesTo: string;
+  startsOn: string;
+  endsOn: string;
+  active: boolean;
+  runningNow: boolean;
+}
+
+export interface AdminSettings {
+  latitude: number | null;
+  longitude: number | null;
+  radiusM: number;
+  khrPerUsd: number;
+  expireMinutes: number;
+  acceptingOrders: boolean;
+  cafePhone: string;
+}
+
+export interface AdminTable {
+  id: string;
+  label: string;
+  code: string;
+}
+
+export interface AdminTelegram {
+  configured: boolean;
+  botUsername: string | null;
+  group: { title: string; members: number | null } | null;
+  staff: { id: string; telegramUserId: string; name: string; username: string | null; approved: boolean }[];
+}
