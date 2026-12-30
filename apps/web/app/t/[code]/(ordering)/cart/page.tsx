@@ -6,7 +6,7 @@ import { DiscountRows, Header, Stepper, TotalRow } from '@/components/customer/p
 import { MAX_QUANTITY, useTable } from '@/components/customer/table-context';
 import { useQuote } from '@/components/customer/use-quote';
 import { Photo } from '@/components/ui';
-import { errorText, nameIn, useLocale } from '@/lib/use-locale';
+import { errorText, includesIn, nameIn, useLocale } from '@/lib/use-locale';
 
 export default function CartPage() {
   const { t, locale } = useLocale();
@@ -30,6 +30,7 @@ export default function CartPage() {
               <div className="grow stack" style={{ gap: 4 }}>
                 <span className="title-m">{name}</span>
                 {line.sugar !== null && <span className="body-m muted">{t.sugarLevel(line.sugar)}</span>}
+                {item.includes.length > 0 && <span className="set-includes">{includesIn(locale, item.includes)}</span>}
                 {priced && <span className="body-m muted">{t.each(formatUsd(priced.unitPriceCents))}</span>}
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <Stepper

@@ -3,7 +3,7 @@ import { CaretLeftIcon } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { nameIn, useLocale } from '@/lib/use-locale';
+import { includesIn, nameIn, useLocale } from '@/lib/use-locale';
 import { Photo } from '../ui';
 import { Prices, Stepper } from './parts';
 import { MAX_QUANTITY, useTable } from './table-context';
@@ -38,6 +38,16 @@ export function ProductView({ product }: { product: MenuProduct }) {
           </div>
           <Prices item={product} large />
           {description && <p className="muted">{description}</p>}
+          {product.includes.length > 0 && (
+            <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+              <p className="title-l">{t.inTheSet}</p>
+              <ul className="set-list">
+                {product.includes.map((item, i) => (
+                  <li key={i}><span className="set-qty">{item.quantity} ×</span> {nameIn(locale, item)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {levels.length > 0 && (
             <div className="stack" style={{ gap: 8, marginTop: 8 }} role="group" aria-label={t.sugar}>
               <p className="title-m">{t.sugar}</p>

@@ -36,19 +36,22 @@ export class CustomerController {
 
   @Get('menu/:tableCode')
   async menu(@Param('tableCode') tableCode: string): Promise<Menu> {
-    const [table, settings, cats, items, running] = await Promise.all([
+    const [table, settings, cats, items, running, sets] = await Promise.all([
       this.orders.tableByCode(tableCode),
       this.settings.get(),
       this.db.select().from(categories).orderBy(asc(categories.position), asc(categories.createdAt)),
       this.db.select().from(products).orderBy(asc(products.createdAt)),
       this.pricing.runningDiscounts(),
+      this.pricing.setContents(),
     ]);
     const used = new Set(items.map((p) => p.categoryId));
     return {
       table: { label: table.label },
       acceptingOrders: settings.acceptingOrders,
-      categories: cats.filter((c) => used.has(c.id)).map(({ id, nameEn, nameKm }) => ({ id, nameEn, nameKm })),
-      products: items.map((p) => ({
+      categories: cats.filter((c) => used.has(c.id)).map(({ id, nameEn, nameKm, isSet }) => ({ id, nameEn, nameKm, isSet })),
+      products: items.map((p) => {
+        const includes = sets.get(p.id) ?? [];
+        return {
         id: p.id,
         categoryId: p.categoryId,
         nameEn: p.nameEn,
@@ -56,10 +59,13 @@ export class CustomerController {
         descriptionEn: p.descriptionEn,
         descriptionKm: p.descriptionKm,
         imageUrl: this.storage.url(p.imageKey),
-        available: p.available,
+        // A set sells only while everything in it does.
+        available: p.available && includes.every((i) => i.available),
         sugarLevels: p.sugarLevels,
+        includes: includes.map(({ nameEn, nameKm, quantity }) => ({ nameEn, nameKm, quantity })),
         ...this.pricing.tag(p, running, settings.khrPerUsd),
-      })),
+        };
+      }),
     };
   }
 
@@ -120,6 +126,7 @@ function toOrderView({ order, items, events }: FullOrder, cafePhone: string): Or
       nameKm: i.nameKm,
       quantity: i.quantity,
       sugar: i.sugar,
+      includes: i.includes,
       unitPriceCents: i.unitPriceCents,
       lineCents: i.unitPriceCents * i.quantity,
       discountCents: i.discountCents,

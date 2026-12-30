@@ -9,6 +9,7 @@ import { dayText, discountText, PageHeader, Problem, timeText, useAction, useDat
 import { Dialog, StatusBadge } from '@/components/ui';
 import { post } from '@/lib/api';
 import { texts } from '@/lib/i18n';
+import { includesIn } from '@/lib/use-locale';
 
 const LABELS = texts.en.status;
 
@@ -57,7 +58,7 @@ export default function OrdersPage() {
                 <td>Table {o.tableLabel}</td>
                 <td><span className="title-s">{o.customerName}</span><br /><span className="caption muted">{o.phone}</span></td>
                 <td>
-                  {o.items.map((i) => `${i.quantity} × ${i.nameEn}${i.sugar === null ? '' : ` (${i.sugar}% sugar)`}`).join(', ')}
+                  {o.items.map((i) => `${i.quantity} × ${i.nameEn}${i.sugar === null ? '' : ` (${i.sugar}% sugar)`}${i.includes.length ? ` (${includesIn('en', i.includes, i.quantity)})` : ''}`).join(', ')}
                   {o.note && <><br /><span className="caption muted">Note: {o.note}</span></>}
                 </td>
                 <td className="right"><span className="title-s">{formatUsd(o.totalCents)}</span><br /><span className="caption muted">{formatKhr(o.totalKhr)}</span></td>
@@ -123,7 +124,10 @@ function OrderPanel({ order, onClose, refresh }: { order: AdminOrder; onClose: (
       <div className="summary body-m">
         {order.items.map((item, i) => (
           <div key={i} style={{ flexWrap: 'wrap' }}>
-            <span className="grow">{item.quantity} × {item.nameEn}{item.sugar !== null && <span className="muted"> · {item.sugar}% sugar</span>}</span>
+            <span className="grow">
+              {item.quantity} × {item.nameEn}{item.sugar !== null && <span className="muted"> · {item.sugar}% sugar</span>}
+              {item.includes.length > 0 && <><br /><span className="caption muted">{includesIn('en', item.includes, item.quantity)}</span></>}
+            </span>
             <span>{formatUsd(item.lineCents)}</span>
             {item.discount && item.discountCents > 0 && (
               <span className="accent" style={{ flexBasis: '100%', display: 'flex', justifyContent: 'space-between' }}>

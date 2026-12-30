@@ -1,7 +1,7 @@
 'use client';
 
-import { type AdminCategory, type AdminProduct, type AdminSettings, centsToKhr, formatKhr, parseUsd } from '@cafe/shared';
-import { ArrowLeftIcon, UploadSimpleIcon } from '@phosphor-icons/react';
+import { type AdminCategory, type AdminProduct, type AdminSettings, centsToKhr, formatKhr, formatUsd, parseUsd } from '@cafe/shared';
+import { ArrowLeftIcon, TrashIcon, UploadSimpleIcon } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -17,10 +17,14 @@ export default function ProductPage() {
   const product = products?.find((p) => p.id === id);
   if (!products || !categories || !settings) return <Problem error={error ?? categoriesError} />;
   if (id !== 'new' && !product) return <PageHeader title="Product not found" subtitle="It may have been deleted already." />;
-  return <ProductForm product={product} categories={categories} khrPerUsd={settings.khrPerUsd} />;
+  // A set holds ordinary products, never another set or itself.
+  const parts = products.filter((p) => !p.isSet && p.id !== id);
+  return <ProductForm product={product} categories={categories} parts={parts} khrPerUsd={settings.khrPerUsd} />;
 }
 
-function ProductForm({ product, categories, khrPerUsd }: { product?: AdminProduct; categories: AdminCategory[]; khrPerUsd: number }) {
+function ProductForm({ product, categories, parts, khrPerUsd }: {
+  product?: AdminProduct; categories: AdminCategory[]; parts: AdminProduct[]; khrPerUsd: number;
+}) {
   const router = useRouter();
   const [form, setForm] = useState({
     nameEn: product?.nameEn ?? '',
@@ -31,7 +35,9 @@ function ProductForm({ product, categories, khrPerUsd }: { product?: AdminProduc
     descriptionKm: product?.descriptionKm ?? '',
     available: product?.available ?? true,
     sugarLevels: product?.sugarLevels ?? [],
+    includes: product?.includes.map(({ productId, quantity }) => ({ productId, quantity })) ?? [],
   });
+  const isSet = categories.find((c) => c.id === form.categoryId)?.isSet ?? false;
   const [otherLevel, setOtherLevel] = useState('');
   /** Set once the product exists, so saving again after a failed upload doesn't add it twice. */
   const [savedId, setSavedId] = useState(product?.id);
@@ -59,9 +65,10 @@ function ProductForm({ product, categories, khrPerUsd }: { product?: AdminProduc
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setChecked(true);
-    if (!priceOk) return;
+    if (!priceOk || (isSet && !form.includes.length)) return;
     const { price: _, ...rest } = form;
-    const body = { ...rest, priceCents: cents };
+    // Sets don't offer a sugar choice; ordinary products hold nothing.
+    const body = isSet ? { ...rest, priceCents: cents, sugarLevels: [] } : { ...rest, priceCents: cents, includes: [] };
     const ok = await run(async () => {
       let id = savedId;
       if (id) await api('PUT', `/admin/products/${id}`, body);
@@ -83,7 +90,7 @@ function ProductForm({ product, categories, khrPerUsd }: { product?: AdminProduc
 
   return (
     <form className="stack" style={{ gap: 24 }} onSubmit={save}>
-      <PageHeader title={product ? 'Edit product' : 'Add product'} subtitle={product?.nameEn ?? 'It shows on the menu as soon as you save it.'}>
+      <PageHeader title={product ? (isSet ? 'Edit set' : 'Edit product') : 'Add product'} subtitle={product?.nameEn ?? 'It shows on the menu as soon as you save it.'}>
         <Link className="btn small outline" href="/admin/products"><ArrowLeftIcon size={18} aria-hidden /> Back</Link>
         <button className="btn small" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
       </PageHeader>
@@ -102,7 +109,14 @@ function ProductForm({ product, categories, khrPerUsd }: { product?: AdminProduc
             <label className="field">
               <span>Category</span>
               <select className="input" value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.nameEn}</option>)}
+                <optgroup label="Categories">
+                  {categories.filter((c) => !c.isSet).map((c) => <option key={c.id} value={c.id}>{c.nameEn}</option>)}
+                </optgroup>
+                {categories.some((c) => c.isSet) && (
+                  <optgroup label="Sets">
+                    {categories.filter((c) => c.isSet).map((c) => <option key={c.id} value={c.id}>{c.nameEn}</option>)}
+                  </optgroup>
+                )}
               </select>
             </label>
           </div>
@@ -115,10 +129,18 @@ function ProductForm({ product, categories, khrPerUsd }: { product?: AdminProduc
             <textarea className="input" maxLength={500} lang="km" {...text('descriptionKm')} />
           </label>
           <hr className="divider" />
-          <SugarLevels
-            levels={form.sugarLevels} other={otherLevel} setOther={setOtherLevel}
-            onChange={(sugarLevels) => setForm({ ...form, sugarLevels })}
-          />
+          {isSet ? (
+            <SetContents
+              items={form.includes} parts={parts} priceCents={priceOk ? cents : null}
+              error={checked && !form.includes.length ? 'Add at least one product to the set.' : ''}
+              onChange={(includes) => setForm({ ...form, includes })}
+            />
+          ) : (
+            <SugarLevels
+              levels={form.sugarLevels} other={otherLevel} setOther={setOtherLevel}
+              onChange={(sugarLevels) => setForm({ ...form, sugarLevels })}
+            />
+          )}
           <hr className="divider" />
           <div className="row">
             <div className="grow">
@@ -169,6 +191,68 @@ function ProductForm({ product, categories, khrPerUsd }: { product?: AdminProduc
         </section>
       </div>
     </form>
+  );
+}
+
+const MAX_SET_ITEMS = 12;
+
+/** What's in a set: products and how many of each. */
+function SetContents({ items, parts, priceCents, error, onChange }: {
+  items: { productId: string; quantity: number }[];
+  parts: AdminProduct[];
+  priceCents: number | null;
+  error: string;
+  onChange: (items: { productId: string; quantity: number }[]) => void;
+}) {
+  const byId = new Map(parts.map((p) => [p.id, p]));
+  const left = parts.filter((p) => !items.some((i) => i.productId === p.id));
+  const separately = items.reduce((n, i) => n + (byId.get(i.productId)?.priceCents ?? 0) * i.quantity, 0);
+  const setQuantity = (productId: string, quantity: number) =>
+    onChange(items.map((i) => (i.productId === productId ? { ...i, quantity } : i)));
+  return (
+    <div className="stack" style={{ gap: 12 }}>
+      <div>
+        <p className="title-m">What’s in this set</p>
+        <p className="body-m muted">
+          {items.length
+            ? `Bought one by one: ${formatUsd(separately)}.${priceCents !== null && priceCents < separately ? ` The set saves ${formatUsd(separately - priceCents)}.` : ''}`
+            : 'Pick the products a customer gets, such as a noodle soup and a Coca-Cola.'}
+        </p>
+      </div>
+      {items.map((item) => {
+        const part = byId.get(item.productId);
+        return (
+          <div className="row set-row" key={item.productId}>
+            <Photo src={part?.imageUrl ?? null} />
+            <span className="title-s grow">{part?.nameEn ?? 'Deleted product'}</span>
+            <input
+              className="input" style={{ width: 72, textAlign: 'center' }} type="number" min={1} max={20}
+              aria-label={`How many ${part?.nameEn ?? ''}`} value={item.quantity}
+              onChange={(e) => setQuantity(item.productId, Math.min(20, Math.max(1, Math.round(Number(e.target.value)) || 1)))}
+            />
+            <button
+              type="button" className="icon-btn danger" aria-label={`Take ${part?.nameEn ?? 'it'} out`}
+              onClick={() => onChange(items.filter((i) => i.productId !== item.productId))}
+            >
+              <TrashIcon size={20} />
+            </button>
+          </div>
+        );
+      })}
+      {items.length < MAX_SET_ITEMS && left.length > 0 && (
+        <label className="field">
+          <span>Add a product</span>
+          <select
+            className="input" value="" aria-invalid={Boolean(error)}
+            onChange={(e) => e.target.value && onChange([...items, { productId: e.target.value, quantity: 1 }])}
+          >
+            <option value="">Choose…</option>
+            {left.map((p) => <option key={p.id} value={p.id}>{p.nameEn} · {formatUsd(p.priceCents)}</option>)}
+          </select>
+          {error && <span className="caption danger">{error}</span>}
+        </label>
+      )}
+    </div>
   );
 }
 

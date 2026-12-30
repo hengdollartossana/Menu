@@ -224,6 +224,11 @@ select.input { appearance: none; padding-right: 40px; background: var(--surface-
 .admin-main { padding: 32px; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .page-header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.set-includes { font-size: 16px; line-height: 26px; color: var(--text-primary); }
+.set-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.set-list li { display: flex; gap: 10px; font-size: 18px; line-height: 28px; font-weight: 500; }
+.set-qty { min-width: 40px; color: var(--text-accent); font-weight: 600; }
+.set-row .photo { width: 40px; height: 40px; border-radius: 8px; flex: none; }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-input); background: var(--surface-default); font-weight: 500; font-size: 14px; line-height: 22px; }
 .chip:hover { background: var(--action-neutral-hover); }
 .chip[aria-pressed='true'] { background: var(--surface-selected); border-color: var(--border-focus); color: var(--text-on-secondary); }
@@ -263,6 +268,8 @@ select.input { appearance: none; padding-right: 40px; background: var(--surface-
 dialog { border: 0; padding: 0; color: inherit; background: var(--surface-default); }
 dialog::backdrop { background: var(--scrim); }
 dialog.modal { margin: auto; width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border-radius: 24px; padding: 24px; }
+/* Category rows carry a Sets switch, so they need more room for the names. */
+dialog.modal:has(.category-row) { width: min(640px, calc(100vw - 32px)); }
 dialog.side { margin: 0 0 0 auto; width: min(440px, 100vw); height: 100dvh; max-height: none; padding: 24px; }
 .dialog-body { display: flex; flex-direction: column; gap: 20px; }
 .actions { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }

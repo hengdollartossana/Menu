@@ -114,6 +114,7 @@ export class OrdersService implements OnApplicationBootstrap, OnModuleDestroy {
           unitPriceCents: line.unitPriceCents,
           quantity: line.quantity,
           sugar: line.sugar,
+          includes: line.includes,
           discountType: line.discount?.type,
           discountValue: line.discount?.value,
           discountCents: line.discountCents,

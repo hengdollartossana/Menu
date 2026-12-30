@@ -42,5 +42,9 @@ export function useLocale() {
 export const nameIn = (locale: Locale, item: { nameEn: string; nameKm: string }) =>
   (locale === 'km' && item.nameKm) || item.nameEn;
 
+/** What's in a set, such as "Beef noodle soup + 2 × Coca-Cola". `times` sets of it. */
+export const includesIn = (locale: Locale, items: { nameEn: string; nameKm: string; quantity: number }[], times = 1) =>
+  items.map((i) => (i.quantity * times > 1 ? `${i.quantity * times} × ` : '') + nameIn(locale, i)).join(' + ');
+
 export const errorText = (t: Texts, error: unknown) =>
   (error instanceof ApiFailure && t.errors[error.code]) || messageOf(error);
