@@ -168,7 +168,9 @@ select.input { appearance: none; padding-right: 40px; background: var(--surface-
 .rail button[aria-pressed='true'] { background: var(--surface-selected); color: var(--text-on-secondary); font-weight: 500; }
 .rail .photo { width: 56px; height: 56px; border-radius: 50%; }
 .product-list { flex: 1; min-width: 0; overflow-y: auto; }
-.product-list h2 { padding: 12px 16px; border-bottom: 1px solid var(--border-default); }
+.product-list h2 { padding: 12px 16px; border-bottom: 1px solid var(--border-default); position: sticky; top: 0; z-index: 1; background: var(--surface-default); }
+/* Room below the last category, so a tap on any category can bring it to the top of the list. */
+.product-list section:last-of-type { min-height: 100%; }
 .product-row { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; position: relative; }
 .product-row + .product-row::before { content: ''; position: absolute; inset: 0 0 auto 16px; height: 1px; background: var(--border-default); }
 .product-row:hover { background: var(--surface-page); }

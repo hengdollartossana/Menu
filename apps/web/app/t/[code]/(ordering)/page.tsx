@@ -4,7 +4,7 @@ import { formatUsd, type MenuProduct } from '@cafe/shared';
 import { CaretRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { FindOrderLink } from '@/components/customer/find-order-link';
 import { LanguageButton } from '@/components/customer/language-button';
 import { OpenOrderLink } from '@/components/customer/open-order-link';
@@ -21,20 +21,23 @@ export default function MenuPage() {
   // No discounts today, no Discounts tab. Also leaves the tab if the last discount ends while it's open.
   const hasDiscounts = menu.products.some((p) => p.discount);
   const tab = hasDiscounts ? chosenTab : 'categories';
-  const [categoryId, setCategoryId] = useState(menu.categories[0]?.id);
   const [search, setSearch] = useState('');
   const list = useRef<HTMLDivElement>(null);
+  const rail = useRef<HTMLElement>(null);
 
   const openId = useSearchParams().get('item');
   const open = menu.products.find((p) => p.id === openId && p.available);
 
   const words = search.trim().toLowerCase();
-  const category = menu.categories.find((c) => c.id === categoryId) ?? menu.categories[0];
+  // Without a search, the Categories tab is one long list: every category with products, in order.
+  const byCategory = tab === 'categories' && !words;
+  const sections = menu.categories
+    .map((category) => ({ category, products: menu.products.filter((p) => p.categoryId === category.id) }))
+    .filter((s) => s.products.length > 0);
   const shown = words
     ? menu.products.filter((p) => p.nameEn.toLowerCase().includes(words) || p.nameKm.includes(words))
-    : tab === 'discounts'
-      ? menu.products.filter((p) => p.discount)
-      : menu.products.filter((p) => p.categoryId === category?.id);
+    : menu.products.filter((p) => p.discount);
+  const { activeId, sectionRef, onScroll, jumpTo } = useScrollSpy(list, rail, sections.map((s) => s.category.id), byCategory);
 
   const inCart = lines.flatMap((l) => {
     const product = menu.products.find((p) => p.id === l.productId && p.available);
@@ -71,25 +74,31 @@ export default function MenuPage() {
           </div>
         )}
         <div className="menu-body">
-          {tab === 'categories' && !words && (
-            <nav className="rail" aria-label={t.categories}>
-              {menu.categories.map((c) => (
-                <button
-                  type="button" key={c.id} aria-pressed={c.id === category?.id}
-                  onClick={() => { setCategoryId(c.id); list.current?.scrollTo(0, 0); }}
-                >
+          {byCategory && (
+            <nav className="rail" aria-label={t.categories} ref={rail}>
+              {sections.map(({ category: c }) => (
+                <button type="button" key={c.id} data-id={c.id} aria-pressed={c.id === activeId} onClick={() => jumpTo(c.id)}>
                   <Photo src={menu.products.find((p) => p.categoryId === c.id && p.imageUrl)?.imageUrl ?? null} />
                   {nameIn(locale, c)}
                 </button>
               ))}
             </nav>
           )}
-          <div className="product-list" ref={list}>
-            {!words && (
-              <h2 className="title-l">{tab === 'discounts' ? t.todaysDiscounts : category && nameIn(locale, category)}</h2>
+          <div className="product-list" ref={list} onScroll={onScroll}>
+            {byCategory ? (
+              sections.map(({ category: c, products }) => (
+                <section key={c.id} ref={sectionRef(c.id)}>
+                  <h2 className="title-l">{nameIn(locale, c)}</h2>
+                  {products.map((p) => <ProductRow key={p.id} product={p} />)}
+                </section>
+              ))
+            ) : (
+              <>
+                {!words && <h2 className="title-l">{t.todaysDiscounts}</h2>}
+                {shown.map((p) => <ProductRow key={p.id} product={p} />)}
+                {!shown.length && <p className="empty">{words ? t.noResults : t.noDiscounts}</p>}
+              </>
             )}
-            {shown.map((p) => <ProductRow key={p.id} product={p} />)}
-            {!shown.length && <p className="empty">{tab === 'discounts' && !words ? t.noDiscounts : t.noResults}</p>}
             <div className="center" style={{ padding: 16 }}><FindOrderLink tableCode={code} /></div>
           </div>
         </div>
@@ -130,4 +139,78 @@ function ProductRow({ product }: { product: MenuProduct }) {
   );
   if (!product.available) return <div className="product-row sold-out">{content}</div>;
   return <Link className="product-row" href={`/t/${code}?item=${product.id}`} scroll={false}>{content}</Link>;
+}
+
+/** Scrolls `box` so `target` sits at its top (or, for the rail, just into view). */
+function scrollWithin(box: HTMLElement, target: HTMLElement, mode: 'top' | 'nearest', smooth: boolean) {
+  const offset = target.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  let top = box.scrollTop + offset;
+  if (mode === 'nearest') {
+    if (offset >= 0 && offset + target.offsetHeight <= box.clientHeight) return;
+    if (offset > 0) top -= box.clientHeight - target.offsetHeight;
+  }
+  box.scrollTo({ top, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+}
+
+/**
+ * The category rail follows the list: the active category is the last one whose section has reached
+ * the top. A tap on the rail scrolls the list to that section; the spy waits until that scroll ends.
+ */
+function useScrollSpy(
+  list: RefObject<HTMLDivElement | null>, rail: RefObject<HTMLElement | null>, ids: string[], enabled: boolean,
+) {
+  const [picked, setPicked] = useState<string | undefined>(ids[0]);
+  const activeId = picked && ids.includes(picked) ? picked : ids[0];
+  const sections = useRef(new Map<string, HTMLElement>());
+  const jumping = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const sectionRef = (id: string) => (el: HTMLElement | null) => {
+    if (el) sections.current.set(id, el);
+    else sections.current.delete(id);
+  };
+
+  const onScroll = () => {
+    const box = list.current;
+    if (!box || !enabled) return;
+    if (jumping.current) {
+      // A tap started this scroll. Wait for it to settle before following along again.
+      clearTimeout(jumping.current);
+      jumping.current = setTimeout(() => (jumping.current = null), 150);
+      return;
+    }
+    const top = box.getBoundingClientRect().top + 1;
+    let current: string | undefined = ids[0];
+    for (const id of ids) if ((sections.current.get(id)?.getBoundingClientRect().top ?? Infinity) <= top) current = id;
+    // At the very bottom the last category may be too short to reach the top, so it wins there.
+    if (box.scrollTop + box.clientHeight >= box.scrollHeight - 2) current = ids.at(-1);
+    if (current !== activeId) setPicked(current);
+  };
+
+  const jumpTo = (id: string) => {
+    const box = list.current;
+    const section = sections.current.get(id);
+    setPicked(id);
+    if (!box || !section) return;
+    if (jumping.current) clearTimeout(jumping.current);
+    jumping.current = setTimeout(() => (jumping.current = null), 600);
+    scrollWithin(box, section, 'top', true);
+  };
+
+  // Keep the active category visible in the rail as the list scrolls.
+  useEffect(() => {
+    const box = rail.current;
+    const button = box?.querySelector<HTMLElement>(`[data-id="${activeId}"]`);
+    if (box && button) scrollWithin(box, button, 'nearest', true);
+  }, [activeId, rail]);
+
+  // Search results and discounts start at the top. Coming back returns to the category that was open.
+  useEffect(() => {
+    const box = list.current;
+    const section = activeId && sections.current.get(activeId);
+    if (!enabled) box?.scrollTo(0, 0);
+    else if (box && section) scrollWithin(box, section, 'top', false);
+    // Only when the long list appears, not on every scroll.
+  }, [enabled]);
+
+  return { activeId, sectionRef, onScroll, jumpTo };
 }
