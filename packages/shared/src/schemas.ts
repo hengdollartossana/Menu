@@ -56,6 +56,8 @@ export const categorySchema = z.object({
   nameEn: text(60),
   nameKm: optionalText(60),
   position: z.int().min(0).max(999).default(0),
+  /** A set group, such as "Couple set": its products are sets, shown on the Sets tab. */
+  isSet: z.boolean().default(false),
 });
 
 export const productSchema = z.object({
@@ -72,6 +74,12 @@ export const productSchema = z.object({
     .max(6)
     .default([])
     .transform((levels) => [...new Set(levels)].sort((a, b) => a - b)),
+  /** What a set is made of. Only for products in a set group, which need at least one. */
+  includes: z
+    .array(z.object({ productId: uuid, quantity: z.int().min(1).max(20) }))
+    .max(12)
+    .default([])
+    .refine((items) => new Set(items.map((i) => i.productId)).size === items.length, 'Duplicate product'),
 });
 export const productPatchSchema = z.object({ available: z.boolean() });
 

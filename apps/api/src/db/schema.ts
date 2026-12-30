@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint, boolean, check, date, doublePrecision, index, integer, pgEnum, pgTable, text, timestamp, uuid,
+  bigint, boolean, check, date, doublePrecision, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uuid,
 } from 'drizzle-orm/pg-core';
 
 // Money columns are integers: *_cents is USD cents, *_khr is riel.
@@ -40,6 +40,8 @@ export const categories = pgTable('categories', {
   nameEn: text('name_en').notNull(),
   nameKm: text('name_km').notNull().default(''),
   position: integer('position').notNull().default(0),
+  /** A set group, such as "Couple set". Its products are sets, see setItems. */
+  isSet: boolean('is_set').notNull().default(false),
   createdAt: createdAt(),
 });
 
@@ -61,6 +63,23 @@ export const products = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.categoryId), check('products_price_positive', sql`${t.priceCents} > 0`)],
+);
+
+/** What a set is made of, such as 1 × Beef noodle soup and 1 × Coca-Cola. */
+export const setItems = pgTable(
+  'set_items',
+  {
+    setId: uuid('set_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
+    /** Restrict: a product can't be deleted while a set still holds it. */
+    productId: uuid('product_id').notNull().references(() => products.id, { onDelete: 'restrict' }),
+    position: integer('position').notNull(),
+    quantity: integer('quantity').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.setId, t.productId] }),
+    index().on(t.productId),
+    check('set_items_quantity_positive', sql`${t.quantity} > 0`),
+  ],
 );
 
 export const discounts = pgTable('discounts', {
@@ -134,6 +153,8 @@ export const orderItems = pgTable(
     quantity: integer('quantity').notNull(),
     /** The sugar level picked, in percent. Null for products without a choice. */
     sugar: integer('sugar'),
+    /** For a set, a copy of what was in it. */
+    includes: jsonb('includes').$type<{ nameEn: string; nameKm: string; quantity: number }[]>().notNull().default([]),
     discountType: discountType('discount_type'),
     discountValue: integer('discount_value'),
     /** For the whole line. */

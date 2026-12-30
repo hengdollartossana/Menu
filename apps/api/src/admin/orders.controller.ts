@@ -69,6 +69,7 @@ function toAdminOrder({ order, items, events }: FullOrder): AdminOrder {
       nameEn: i.nameEn,
       quantity: i.quantity,
       sugar: i.sugar,
+      includes: i.includes,
       lineCents: i.unitPriceCents * i.quantity,
       discountCents: i.discountCents,
       discount: i.discountType && i.discountValue ? { type: i.discountType, value: i.discountValue } : null,

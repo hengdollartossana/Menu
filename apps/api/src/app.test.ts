@@ -346,6 +346,47 @@ test('drinks take one of their own sugar levels', async () => {
   await api('DELETE', `/admin/products/${tea}`);
 });
 
+test('sets hold products, sell while those do, and show what is in them', async () => {
+  const { body: group } = await api<{ id: string }>('POST', '/admin/categories', { nameEn: 'Couple set', isSet: true });
+  const set = { categoryId: group.id, nameEn: 'Lunch for two', priceCents: 900 };
+  assert.equal((await api('POST', '/admin/products', set)).body.code, 'INVALID_INPUT');
+  const { body: created } = await api<{ id: string }>('POST', '/admin/products', {
+    ...set, includes: [{ productId: ids.rice, quantity: 2 }, { productId: ids.latte, quantity: 2 }],
+  });
+  const lunch = created.id;
+  // No set of sets, and nothing in an ordinary product.
+  assert.equal((await api('POST', '/admin/products', { ...set, includes: [{ productId: lunch, quantity: 1 }] })).body.code, 'INVALID_INPUT');
+  const { body: plain } = await api<{ id: string }>('POST', '/admin/products', {
+    categoryId: ids.coffee, nameEn: 'Mocha', priceCents: 200, includes: [{ productId: ids.rice, quantity: 1 }],
+  });
+  assert.deepEqual((await api<AdminProduct[]>('GET', '/admin/products')).body.find((p) => p.id === plain.id)!.includes, []);
+  await api('DELETE', `/admin/products/${plain.id}`);
+  // A product in a set can't be deleted, and a group with sets can't turn into a category.
+  assert.equal((await api('DELETE', `/admin/products/${ids.rice}`)).body.code, 'IN_USE');
+  assert.equal((await api('PUT', `/admin/categories/${group.id}`, { nameEn: 'Couple set', isSet: false })).body.code, 'IN_USE');
+
+  const menu = async () => (await api<Menu>('GET', `/menu/${ids.code5}`)).body;
+  const shown = await menu();
+  assert.equal(shown.categories.find((c) => c.id === group.id)!.isSet, true);
+  const inMenu = shown.products.find((p) => p.id === lunch)!;
+  assert.deepEqual(inMenu.includes.map((i) => [i.nameEn, i.quantity]), [['Fried rice with egg', 2], ['Iced latte', 2]]);
+  assert.equal(inMenu.available, true);
+
+  const { token, number } = await placeOrder({ lines: [{ productId: lunch, quantity: 1 }], expectedTotalCents: 900 });
+  await eventually(() => lastCall('sendMessage')?.text.includes(`#${number}`));
+  assert.match(lastCall('sendMessage').text, /1 × Lunch for two: \$9\.00\n   2 × Fried rice with egg, 2 × Iced latte/);
+  assert.deepEqual((await api<OrderView>('GET', `/orders/${token}`)).body.items[0]!.includes.map((i) => i.quantity), [2, 2]);
+
+  // Sold out rice makes the set sold out too.
+  await api('PATCH', `/admin/products/${ids.rice}`, { available: false });
+  assert.equal((await menu()).products.find((p) => p.id === lunch)!.available, false);
+  assert.deepEqual((await api<Quote>('POST', '/quote', { lines: [{ productId: lunch, quantity: 1 }] })).body.unavailableIds, [lunch]);
+  await api('PATCH', `/admin/products/${ids.rice}`, { available: true });
+
+  await api('DELETE', `/admin/products/${lunch}`);
+  await api('DELETE', `/admin/categories/${group.id}`);
+});
+
 test('admins can move orders too, with a late cancel', async () => {
   const { number } = await placeOrder();
   const { body } = await api<{ orders: AdminOrder[] }>('GET', '/admin/orders');

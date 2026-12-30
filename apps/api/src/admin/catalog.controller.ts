@@ -6,13 +6,13 @@ import {
   type AdminCategory, type AdminDiscount, type AdminProduct, bestDiscount, type CategoryInput, categorySchema, centsToKhr,
   type DiscountInput, discountPatchSchema, discountSchema, type ProductInput, productPatchSchema, productSchema,
 } from '@cafe/shared';
-import { asc, count, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, ne } from 'drizzle-orm';
 import { CafeClock } from '../common/cafe-clock.js';
 import { AppError } from '../common/errors.js';
 import { SettingsService } from '../common/settings.service.js';
 import { valid } from '../common/zod.pipe.js';
 import { DB, type Database } from '../db/database.js';
-import { categories, discounts, products } from '../db/schema.js';
+import { categories, discounts, products, setItems } from '../db/schema.js';
 import { type Discount, PricingService } from '../orders/pricing.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { AdminGuard } from './auth.js';
@@ -38,7 +38,7 @@ export class CatalogController {
 
   @Get('products')
   async listProducts(): Promise<AdminProduct[]> {
-    const [rows, running, settings] = await Promise.all([
+    const [rows, running, settings, sets] = await Promise.all([
       this.db
         .select()
         .from(products)
@@ -46,6 +46,7 @@ export class CatalogController {
         .orderBy(asc(categories.position), asc(categories.createdAt), asc(products.createdAt)),
       this.pricing.runningDiscounts(),
       this.settings.get(),
+      this.pricing.setContents(),
     ]);
     return rows.map(({ products: p, categories: c }) => {
       const best = bestDiscount(p, running);
@@ -53,6 +54,7 @@ export class CatalogController {
         id: p.id,
         categoryId: p.categoryId,
         categoryName: c.nameEn,
+        isSet: c.isSet,
         nameEn: p.nameEn,
         nameKm: p.nameKm,
         descriptionEn: p.descriptionEn,
@@ -62,6 +64,7 @@ export class CatalogController {
         imageUrl: this.storage.url(p.imageKey),
         available: p.available,
         sugarLevels: p.sugarLevels,
+        includes: (sets.get(p.id) ?? []).map(({ productId, nameEn, nameKm, quantity }) => ({ productId, nameEn, nameKm, quantity })),
         discount: best && { type: best.rule.type, value: best.rule.value },
       };
     });
@@ -69,16 +72,29 @@ export class CatalogController {
 
   @Post('products')
   async createProduct(@Body(valid(productSchema)) body: ProductInput) {
-    await this.requireCategory(body.categoryId);
-    const [row] = await this.db.insert(products).values(body).returning({ id: products.id });
-    return row;
+    const { includes, ...fields } = await this.checkProduct(body);
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.insert(products).values(fields).returning({ id: products.id });
+      await this.saveIncludes(tx, row!.id, includes);
+      return row;
+    });
   }
 
   @Put('products/:id')
   async updateProduct(@Param('id', ParseUUIDPipe) id: string, @Body(valid(productSchema)) body: ProductInput) {
-    await this.requireCategory(body.categoryId);
-    const [row] = await this.db.update(products).set(body).where(eq(products.id, id)).returning({ id: products.id });
-    return found(row);
+    const { includes, ...fields } = await this.checkProduct(body, id);
+    if (includes.length) {
+      // Becoming a set while sitting in another set would make a set of sets.
+      const [held] = await this.db.select({ n: count() }).from(setItems).where(eq(setItems.productId, id));
+      if (held!.n) throw new AppError('IN_USE', 'A set holds this product. Take it out of that set first.');
+    }
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.update(products).set(fields).where(eq(products.id, id)).returning({ id: products.id });
+      found(row);
+      await tx.delete(setItems).where(eq(setItems.setId, id));
+      await this.saveIncludes(tx, id, includes);
+      return row;
+    });
   }
 
   @Patch('products/:id')
@@ -89,6 +105,13 @@ export class CatalogController {
 
   @Delete('products/:id')
   async deleteProduct(@Param('id', ParseUUIDPipe) id: string) {
+    const [held] = await this.db
+      .select({ name: products.nameEn })
+      .from(setItems)
+      .innerJoin(products, eq(products.id, setItems.setId))
+      .where(eq(setItems.productId, id))
+      .limit(1);
+    if (held) throw new AppError('IN_USE', `It’s in the set “${held.name}”. Take it out of that set first.`);
     const [row] = await this.db.delete(products).where(eq(products.id, id)).returning();
     await this.storage.remove(found(row).imageKey);
     return { ok: true };
@@ -116,6 +139,7 @@ export class CatalogController {
         nameEn: categories.nameEn,
         nameKm: categories.nameKm,
         position: categories.position,
+        isSet: categories.isSet,
         productCount: count(products.id),
       })
       .from(categories)
@@ -132,6 +156,13 @@ export class CatalogController {
 
   @Put('categories/:id')
   async updateCategory(@Param('id', ParseUUIDPipe) id: string, @Body(valid(categorySchema)) body: CategoryInput) {
+    // Products and sets are kept apart, so a group with products in it can't switch between them.
+    const [used] = await this.db
+      .select({ n: count() })
+      .from(products)
+      .innerJoin(categories, eq(categories.id, products.categoryId))
+      .where(and(eq(categories.id, id), ne(categories.isSet, body.isSet)));
+    if (used!.n) throw new AppError('IN_USE', 'Move or delete its products first, then change whether it holds sets.');
     const [row] = await this.db.update(categories).set(body).where(eq(categories.id, id)).returning({ id: categories.id });
     return found(row);
   }
@@ -201,8 +232,31 @@ export class CatalogController {
   }
 
   private async requireCategory(id: string) {
-    const [row] = await this.db.select({ id: categories.id }).from(categories).where(eq(categories.id, id));
+    const [row] = await this.db.select({ id: categories.id, isSet: categories.isSet }).from(categories).where(eq(categories.id, id));
     if (!row) throw new AppError('INVALID_INPUT', 'Pick a category.');
+    return row;
+  }
+
+  /** A set needs what's in it, made of ordinary products. Anything else has nothing in it. */
+  private async checkProduct(body: ProductInput, id?: string): Promise<ProductInput> {
+    const { isSet } = await this.requireCategory(body.categoryId);
+    if (!isSet) return { ...body, includes: [] };
+    if (!body.includes.length) throw new AppError('INVALID_INPUT', 'Add what’s in the set.');
+    const ids = body.includes.map((i) => i.productId);
+    if (id && ids.includes(id)) throw new AppError('INVALID_INPUT', 'A set can’t hold itself.');
+    const parts = await this.db
+      .select({ id: products.id, isSet: categories.isSet })
+      .from(products)
+      .innerJoin(categories, eq(categories.id, products.categoryId))
+      .where(inArray(products.id, ids));
+    if (parts.length !== ids.length) throw new AppError('INVALID_INPUT', 'A product in the set was deleted. Pick it again.');
+    if (parts.some((p) => p.isSet)) throw new AppError('INVALID_INPUT', 'A set can hold products, not other sets.');
+    return body;
+  }
+
+  private async saveIncludes(tx: Pick<Database, 'insert'>, setId: string, includes: ProductInput['includes']) {
+    if (!includes.length) return;
+    await tx.insert(setItems).values(includes.map(({ productId, quantity }, position) => ({ setId, productId, quantity, position })));
   }
 
   private async requireTarget({ productId, categoryId }: DiscountInput) {

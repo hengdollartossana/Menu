@@ -13,7 +13,7 @@ import { Message } from '@/components/customer/table-context';
 import { StatusBadge } from '@/components/ui';
 import { ApiFailure, get } from '@/lib/api';
 import { readOrders, writeCart } from '@/lib/device';
-import { errorText, nameIn, useLocale } from '@/lib/use-locale';
+import { errorText, includesIn, nameIn, useLocale } from '@/lib/use-locale';
 import { usePoll } from '@/lib/use-poll';
 
 const STEPS: OrderStatus[] = ['PENDING', 'APPROVED', 'COOKING', 'READY', 'COMPLETED'];
@@ -78,7 +78,10 @@ export default function OrderPage() {
           </div>
           {order.items.map((item, i) => (
             <div key={i}>
-              <span>{item.quantity} × {nameIn(locale, item)}{item.sugar !== null && ` (${t.sugarLevel(item.sugar)})`}</span>
+              <span>
+                {item.quantity} × {nameIn(locale, item)}{item.sugar !== null && ` (${t.sugarLevel(item.sugar)})`}
+                {item.includes.length > 0 && <><br /><span className="muted">{includesIn(locale, item.includes, item.quantity)}</span></>}
+              </span>
               <span>{formatUsd(item.lineCents)}</span>
             </div>
           ))}

@@ -47,12 +47,23 @@ export interface MenuProduct extends PriceTag {
   available: boolean;
   /** Lowest first. Empty when the customer doesn't choose. */
   sugarLevels: number[];
+  /** What the set is made of. Empty for a product that isn't a set. */
+  includes: SetItem[];
+}
+
+/** One product in a set, such as 1 × Coca-Cola. */
+export interface SetItem {
+  nameEn: string;
+  nameKm: string;
+  quantity: number;
 }
 
 export interface MenuCategory {
   id: string;
   nameEn: string;
   nameKm: string;
+  /** A set group: shown on the Sets tab, not with the categories. */
+  isSet: boolean;
 }
 
 export interface Menu {
@@ -70,6 +81,8 @@ export interface QuoteLine {
   quantity: number;
   /** The sugar level picked, in percent, or null. */
   sugar: number | null;
+  /** For a set, what's in one of it. */
+  includes: SetItem[];
   unitPriceCents: number;
   /** Before the discount. */
   lineCents: number;
@@ -125,7 +138,7 @@ export interface AdminOrder {
   totalKhr: number;
   /** False when the message to the staff group couldn't be sent. */
   inTelegram: boolean;
-  items: { nameEn: string; quantity: number; sugar: number | null; lineCents: number; discountCents: number; discount: QuoteLine['discount'] }[];
+  items: { nameEn: string; quantity: number; sugar: number | null; includes: SetItem[]; lineCents: number; discountCents: number; discount: QuoteLine['discount'] }[];
   events: { status: OrderStatus; actor: Actor; actorName: string | null; at: string }[];
 }
 
@@ -133,6 +146,8 @@ export interface AdminProduct {
   id: string;
   categoryId: string;
   categoryName: string;
+  /** True when the product is a set. */
+  isSet: boolean;
   nameEn: string;
   nameKm: string;
   descriptionEn: string;
@@ -142,6 +157,8 @@ export interface AdminProduct {
   imageUrl: string | null;
   available: boolean;
   sugarLevels: number[];
+  /** For a set, the products in it, in order. */
+  includes: (SetItem & { productId: string })[];
   discount: { type: DiscountType; value: number } | null;
 }
 
