@@ -1,7 +1,7 @@
 'use client';
 
 import { formatUsd, type MenuProduct } from '@cafe/shared';
-import { CaretRightIcon, MagnifyingGlassIcon, ShoppingCartIcon } from '@phosphor-icons/react';
+import { CaretRightIcon, CheckCircleIcon, MagnifyingGlassIcon, ShoppingCartIcon, XIcon } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { type RefObject, useEffect, useRef, useState } from 'react';
@@ -45,22 +45,37 @@ export default function MenuPage() {
     return product ? [{ quantity: l.quantity, cents: product.priceCents * l.quantity }] : [];
   });
   const count = inCart.reduce((n, l) => n + l.quantity, 0);
+  const added = useAddedSignal(count);
 
   return (
     <>
-      <main className="phone page fixed" inert={Boolean(open)}>
-        <div className="top-line">
-          <span className="title-s">{t.table(menu.table.label)}</span>
-          <LanguageButton />
+      <main className="phone fixed" inert={Boolean(open)}>
+        <div className="top-line menu-head">
+          <span className="table-label">
+            <img className="table-icon" src="/table.svg" alt="" />
+            <span className="title-l">{t.table(menu.table.label)}</span>
+          </span>
+          <span className="head-actions">
+            <LanguageButton />
+            <Link className="head-cart" href={`/t/${code}/cart`} aria-label={`${t.viewCart}${count ? `, ${count}` : ''}`}>
+              <ShoppingCartIcon key={added} className={added ? 'bump' : ''} size={24} weight="fill" aria-hidden />
+              {count > 0 && <span key={`n${added}`} className={`count${added ? ' bump' : ''}`}>{count}</span>}
+            </Link>
+          </span>
         </div>
         <OpenOrderLink tableCode={code} />
         {!menu.acceptingOrders && <p className="notice wait" style={{ margin: '4px 16px 8px' }}>{t.closed}</p>}
         <div className="search">
+          <MagnifyingGlassIcon size={20} aria-hidden />
           <input
             className="input" type="search" placeholder={t.search} aria-label={t.search} value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <MagnifyingGlassIcon size={24} aria-hidden />
+          {search && (
+            <button type="button" className="search-clear" aria-label={t.clearSearch} onClick={() => setSearch('')}>
+              <XIcon size={16} weight="bold" aria-hidden />
+            </button>
+          )}
         </div>
         {hasSets && (
           <div className="tabs" role="tablist">
@@ -101,6 +116,13 @@ export default function MenuPage() {
             )}
             <div className="center" style={{ padding: 16 }}><FindOrderLink tableCode={code} /></div>
           </div>
+        </div>
+        <div role="status" aria-live="polite">
+          {added > 0 && (
+            <span className="added-toast" key={added}>
+              <CheckCircleIcon size={20} weight="fill" aria-hidden /> {t.addedToCart}
+            </span>
+          )}
         </div>
         {count > 0 && (
           <div className="bottom-bar">
@@ -143,6 +165,26 @@ function ProductRow({ product }: { product: MenuProduct }) {
   );
   if (!product.available) return <div className="product-row sold-out">{content}</div>;
   return <Link className="product-row" href={`/t/${code}?item=${product.id}`} scroll={false}>{content}</Link>;
+}
+
+/**
+ * Counts up each time the cart grows while the menu is open, so the cart icon can bounce and a short
+ * "Added to cart" note can show. 0 while there's nothing to show.
+ */
+function useAddedSignal(count: number) {
+  const last = useRef(count);
+  const [signal, setSignal] = useState(0);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const grew = count > last.current;
+    last.current = count;
+    if (!grew) return;
+    setSignal((n) => n + 1);
+    setShown(true);
+    const timer = setTimeout(() => setShown(false), 1800);
+    return () => clearTimeout(timer);
+  }, [count]);
+  return shown ? signal : 0;
 }
 
 /** Scrolls `box` so `target` sits at its top (or, for the rail, just into view). */
