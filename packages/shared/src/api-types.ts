@@ -47,8 +47,8 @@ export interface MenuProduct extends PriceTag {
   available: boolean;
   /** Lowest first. Empty when the customer doesn't choose. */
   sugarLevels: number[];
-  /** What the set is made of. Empty for a product that isn't a set. */
-  includes: SetItem[];
+  /** What the set is made of, with pictures. Empty for a product that isn't a set. */
+  includes: (SetItem & { imageUrl: string | null })[];
 }
 
 /** One product in a set, such as 1 × Coca-Cola. */

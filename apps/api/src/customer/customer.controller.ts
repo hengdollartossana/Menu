@@ -62,7 +62,9 @@ export class CustomerController {
         // A set sells only while everything in it does.
         available: p.available && includes.every((i) => i.available),
         sugarLevels: p.sugarLevels,
-        includes: includes.map(({ nameEn, nameKm, quantity }) => ({ nameEn, nameKm, quantity })),
+        includes: includes.map(({ nameEn, nameKm, quantity, imageKey }) => ({
+          nameEn, nameKm, quantity, imageUrl: this.storage.url(imageKey),
+        })),
         ...this.pricing.tag(p, running, settings.khrPerUsd),
         };
       }),

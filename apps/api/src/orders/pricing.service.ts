@@ -8,7 +8,7 @@ import { StorageService } from '../storage/storage.service.js';
 
 type Product = typeof products.$inferSelect;
 export type Discount = typeof discounts.$inferSelect;
-export type SetContent = SetItem & { productId: string; available: boolean };
+export type SetContent = SetItem & { productId: string; available: boolean; imageKey: string | null };
 
 const part = aliasedTable(products, 'part');
 
@@ -35,7 +35,7 @@ export class PricingService {
     const rows = await this.db
       .select({
         setId: setItems.setId, productId: setItems.productId, quantity: setItems.quantity,
-        nameEn: part.nameEn, nameKm: part.nameKm, available: part.available,
+        nameEn: part.nameEn, nameKm: part.nameKm, available: part.available, imageKey: part.imageKey,
       })
       .from(setItems)
       .innerJoin(part, eq(part.id, setItems.productId))

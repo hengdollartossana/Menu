@@ -43,7 +43,11 @@ export function ProductView({ product }: { product: MenuProduct }) {
               <p className="title-l">{t.inTheSet}</p>
               <ul className="set-list">
                 {product.includes.map((item, i) => (
-                  <li key={i}><span className="set-qty">{item.quantity} ×</span> {nameIn(locale, item)}</li>
+                  <li key={i}>
+                    <Photo src={item.imageUrl} />
+                    <span className="grow">{nameIn(locale, item)}</span>
+                    <span className="set-qty">× {item.quantity}</span>
+                  </li>
                 ))}
               </ul>
             </div>
