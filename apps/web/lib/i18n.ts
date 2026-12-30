@@ -7,6 +7,7 @@ const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const amount = (d: { type: DiscountType; value: number }) => (d.type === 'PERCENT' ? `${d.value}%` : formatUsd(d.value));
 
 const en = {
+  welcome: 'Welcome',
   table: (label: string) => `Table ${label}`,
   shareTitle: 'Share your location to order',
   shareBody: 'We take orders only from people near the cafe, so we need to check where you are.',
@@ -105,6 +106,7 @@ const en = {
 
 /** Written by Claude. Have a native speaker check it before opening. */
 const km: typeof en = {
+  welcome: 'សូមស្វាគមន៍',
   table: (label) => `តុលេខ ${label}`,
   shareTitle: 'ចែករំលែកទីតាំងដើម្បីកុម្ម៉ង់',
   shareBody: 'យើងទទួលការកុម្ម៉ង់តែពីអ្នកនៅជិតហាងប៉ុណ្ណោះ ដូច្នេះយើងត្រូវពិនិត្យទីតាំងរបស់អ្នក។',
