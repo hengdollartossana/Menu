@@ -58,6 +58,7 @@ function toAdminOrder({ order, items, events }: FullOrder): AdminOrder {
     tableLabel: order.tableLabel,
     customerName: order.customerName,
     phone: formatPhone(order.phone),
+    note: order.note,
     telegramName: order.telegramName,
     distanceM: order.distanceM,
     createdAt: order.createdAt.toISOString(),

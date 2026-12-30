@@ -7,6 +7,7 @@ const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const amount = (d: { type: DiscountType; value: number }) => (d.type === 'PERCENT' ? `${d.value}%` : formatUsd(d.value));
 
 const en = {
+  welcome: 'Welcome',
   table: (label: string) => `Table ${label}`,
   shareTitle: 'Share your location to order',
   shareBody: 'We take orders only from people near the cafe, so we need to check where you are.',
@@ -50,6 +51,9 @@ const en = {
   yourName: 'Your name',
   phone: 'Phone number',
   phoneHint: 'The cafe calls this number about your order',
+  note: 'Note for the cafe (optional)',
+  notePlaceholder: 'For example: less sugar, no ice, no chili',
+  noteHint: 'Up to 200 characters',
   nameMissing: 'Enter your name.',
   phoneWrong: 'Enter a phone number, for example 012 345 678.',
   telegramLogin: 'Log in with Telegram',
@@ -105,6 +109,7 @@ const en = {
 
 /** Written by Claude. Have a native speaker check it before opening. */
 const km: typeof en = {
+  welcome: 'សូមស្វាគមន៍',
   table: (label) => `តុលេខ ${label}`,
   shareTitle: 'ចែករំលែកទីតាំងដើម្បីកុម្ម៉ង់',
   shareBody: 'យើងទទួលការកុម្ម៉ង់តែពីអ្នកនៅជិតហាងប៉ុណ្ណោះ ដូច្នេះយើងត្រូវពិនិត្យទីតាំងរបស់អ្នក។',
@@ -147,6 +152,9 @@ const km: typeof en = {
   yourName: 'ឈ្មោះរបស់អ្នក',
   phone: 'លេខទូរស័ព្ទ',
   phoneHint: 'ហាងនឹងហៅលេខនេះអំពីការកុម្ម៉ង់របស់អ្នក',
+  note: 'កំណត់ចំណាំសម្រាប់ហាង (មិនបង្ខំ)',
+  notePlaceholder: 'ឧទាហរណ៍៖ ស្ករតិច គ្មានទឹកកក មិនហឹរ',
+  noteHint: 'យ៉ាងច្រើន ២០០ តួអក្សរ',
   nameMissing: 'សូមបញ្ចូលឈ្មោះរបស់អ្នក។',
   phoneWrong: 'សូមបញ្ចូលលេខទូរស័ព្ទ ឧទាហរណ៍ 012 345 678។',
   telegramLogin: 'ចូលដោយប្រើ Telegram',

@@ -112,6 +112,8 @@ export interface AdminOrder {
   tableLabel: string;
   customerName: string;
   phone: string;
+  /** The customer's note for the staff, or an empty string. */
+  note: string;
   telegramName: string | null;
   distanceM: number;
   createdAt: string;

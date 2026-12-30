@@ -55,6 +55,7 @@ export function orderMessage({ order, items, events }: FullOrder, clock: CafeClo
     escapeHtml(order.customerName) + (order.telegramName ? ` (Telegram: ${escapeHtml(order.telegramName)})` : ''),
     formatPhone(order.phone),
     `${formatDistance(order.distanceM)} from the cafe`,
+    ...(order.note ? ['', `<b>Note:</b> ${escapeHtml(order.note)}`] : []),
     '',
     ...lines.map(escapeHtml),
     '',

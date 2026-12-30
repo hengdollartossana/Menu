@@ -98,6 +98,8 @@ export const orders = pgTable(
     customerName: text('customer_name').notNull(),
     /** Normalized, see normalizePhone. */
     phone: text('phone').notNull(),
+    /** The customer's note for the staff. Empty when there is none. */
+    note: text('note').notNull().default(''),
     telegramUserId: text('telegram_user_id'),
     telegramName: text('telegram_name'),
     locale: text('locale').notNull().default('en'),

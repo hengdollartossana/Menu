@@ -6,6 +6,8 @@ const apiUrl = (process.env.API_URL || 'http://localhost:4000').replace(/\/$/, '
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Lets a phone on the same Wi-Fi load the dev server, e.g. DEV_ORIGINS=192.168.0.164
+  allowedDevOrigins: (process.env.DEV_ORIGINS ?? '').split(',').filter(Boolean),
   rewrites: async () => [{ source: '/api/:path*', destination: `${apiUrl}/:path*` }],
   headers: async () => [
     {

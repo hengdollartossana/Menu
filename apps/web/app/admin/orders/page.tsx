@@ -56,7 +56,10 @@ export default function OrdersPage() {
                 <td>{timeText(o.createdAt)}</td>
                 <td>Table {o.tableLabel}</td>
                 <td><span className="title-s">{o.customerName}</span><br /><span className="caption muted">{o.phone}</span></td>
-                <td>{o.items.map((i) => `${i.quantity} × ${i.nameEn}`).join(', ')}</td>
+                <td>
+                  {o.items.map((i) => `${i.quantity} × ${i.nameEn}`).join(', ')}
+                  {o.note && <><br /><span className="caption muted">Note: {o.note}</span></>}
+                </td>
                 <td className="right"><span className="title-s">{formatUsd(o.totalCents)}</span><br /><span className="caption muted">{formatKhr(o.totalKhr)}</span></td>
                 <td><StatusBadge status={o.status} label={LABELS[o.status]} /></td>
               </tr>
@@ -114,6 +117,9 @@ function OrderPanel({ order, onClose, refresh }: { order: AdminOrder; onClose: (
         <a href={`tel:${order.phone.replaceAll(' ', '')}`} className="accent">{order.phone}</a>
         <span className="muted">{formatDistance(order.distanceM)} from the cafe</span>
       </div>
+      {order.note && (
+        <p className="notice wait body-m" style={{ whiteSpace: 'pre-wrap' }}><span><b>Note:</b> {order.note}</span></p>
+      )}
       <div className="summary body-m">
         {order.items.map((item, i) => (
           <div key={i} style={{ flexWrap: 'wrap' }}>

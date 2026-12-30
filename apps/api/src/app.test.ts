@@ -302,6 +302,19 @@ test('one phone number cannot flood the cafe', async () => {
   assert.equal((await api('POST', '/orders', orderBody({ phone: '+855 77 111 222' }))).body.code, 'TOO_MANY_OPEN_ORDERS');
 });
 
+test('the customer’s note reaches the staff', async () => {
+  assert.equal((await api('POST', '/orders', orderBody({ note: 'x'.repeat(201) }))).body.code, 'INVALID_INPUT');
+  const { number } = await placeOrder({ note: '  No chili <b>please</b>  ' });
+  await eventually(() => lastCall('sendMessage')?.text.includes(`#${number}`));
+  assert.match(lastCall('sendMessage').text, /<b>Note:<\/b> No chili &lt;b&gt;please&lt;\/b&gt;\n/);
+  const { number: plain } = await placeOrder();
+  await eventually(() => lastCall('sendMessage')?.text.includes(`#${plain}`));
+  assert.doesNotMatch(lastCall('sendMessage').text, /Note:/);
+  const { body } = await api<{ orders: AdminOrder[] }>('GET', '/admin/orders');
+  assert.equal(body.orders.find((o) => o.number === number)!.note, 'No chili <b>please</b>');
+  assert.equal(body.orders.find((o) => o.number === plain)!.note, '');
+});
+
 test('admins can move orders too, with a late cancel', async () => {
   const { number } = await placeOrder();
   const { body } = await api<{ orders: AdminOrder[] }>('GET', '/admin/orders');

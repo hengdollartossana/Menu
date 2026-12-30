@@ -20,6 +20,7 @@ export default function CheckoutPage() {
   const { quote, current, error: quoteError, refresh, removed } = useQuote();
   const router = useRouter();
   const [contact, setContact] = useState({ name: '', phone: '' });
+  const [note, setNote] = useState('');
   const [me, setMe] = useState<CustomerIdentity | null>(null);
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -58,6 +59,7 @@ export default function CheckoutPage() {
         location,
         customerName: contact.name,
         phone: contact.phone,
+        note,
         expectedTotalCents: quote.totalCents,
         locale,
       });
@@ -97,6 +99,14 @@ export default function CheckoutPage() {
             hint={t.phoneHint} error={checked && !phoneOk ? t.phoneWrong : ''}
             onChange={(e) => setContact({ ...contact, phone: e.target.value })}
           />
+          <label className="field">
+            <span>{t.note}</span>
+            <textarea
+              className="input" maxLength={200} rows={3} placeholder={t.notePlaceholder} value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+            <span className="caption muted">{t.noteHint}</span>
+          </label>
           {me?.telegramName ? (
             <p className="body-m muted row"><TelegramLogoIcon size={20} aria-hidden /> {t.telegramAs(me.telegramName)}</p>
           ) : (
