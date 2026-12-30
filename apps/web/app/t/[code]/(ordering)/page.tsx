@@ -1,7 +1,7 @@
 'use client';
 
 import { formatUsd, type MenuProduct } from '@cafe/shared';
-import { CaretRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
+import { CaretRightIcon, MagnifyingGlassIcon, ShoppingCartIcon } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { type RefObject, useEffect, useRef, useState } from 'react';
@@ -105,7 +105,10 @@ export default function MenuPage() {
         {count > 0 && (
           <div className="bottom-bar">
             <Link className="cart-bar" href={`/t/${code}/cart`}>
-              <span className="count">{count}</span>
+              <span className="cart-icon">
+                <ShoppingCartIcon size={26} weight="fill" aria-hidden />
+                <span className="count">{count}</span>
+              </span>
               <span className="grow">{t.viewCart}</span>
               <span>{formatUsd(inCart.reduce((n, l) => n + l.cents, 0))}</span>
             </Link>
