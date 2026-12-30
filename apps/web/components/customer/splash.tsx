@@ -1,15 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useLocale } from '@/lib/use-locale';
 
 const KEY = 'cafe.splash';
-const SHOW_MS = 2200;
+const SHOW_MS = 4000;
 const FADE_MS = 400;
 
 /** A welcome picture shown once per visit, over the menu while it loads. A tap skips it. */
 export function Splash() {
-  const { t } = useLocale();
   const [state, setState] = useState<'shown' | 'fading' | 'gone'>('shown');
 
   useEffect(() => {
@@ -36,7 +34,10 @@ export function Splash() {
   return (
     <div className={`splash${state === 'fading' ? ' fading' : ''}`} onClick={() => setState('fading')} role="presentation">
       <img src="/splash/welcome.webp" alt="" fetchPriority="high" />
-      <p className="heading-l">{t.welcome}</p>
+      <div className="splash-text">
+        <p className="splash-km" lang="km">សូមស្វាគមន៍</p>
+        <p className="splash-en" lang="en">Welcome</p>
+      </div>
     </div>
   );
 }
