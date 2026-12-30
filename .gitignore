@@ -9,3 +9,6 @@ apps/api/uploads/
 .DS_Store
 # Written by next dev
 apps/web/AGENTS.md
+
+# Local https certificates for testing on a phone
+apps/web/certificates/
