@@ -1,6 +1,6 @@
 'use client';
 
-import { formatUsd } from '@cafe/shared';
+import { formatUsd, lineKey } from '@cafe/shared';
 import Link from 'next/link';
 import { DiscountRows, Header, Stepper, TotalRow } from '@/components/customer/parts';
 import { MAX_QUANTITY, useTable } from '@/components/customer/table-context';
@@ -20,20 +20,21 @@ export default function CartPage() {
         {removed && <p className="notice wait" role="status">{t.removedSoldOut}</p>}
         {Boolean(error) && <p className="notice bad" role="alert">{errorText(t, error)}</p>}
         {lines.map((line) => {
-          const priced = quote?.lines.find((l) => l.productId === line.productId);
+          const priced = quote?.lines.find((l) => lineKey(l) === lineKey(line));
           const item = priced ?? menu.products.find((p) => p.id === line.productId);
           if (!item) return null;
           const name = nameIn(locale, item);
           return (
-            <div className="cart-line" key={line.productId}>
+            <div className="cart-line" key={lineKey(line)}>
               <Photo src={item.imageUrl} />
               <div className="grow stack" style={{ gap: 4 }}>
                 <span className="title-m">{name}</span>
+                {line.sugar !== null && <span className="body-m muted">{t.sugarLevel(line.sugar)}</span>}
                 {priced && <span className="body-m muted">{t.each(formatUsd(priced.unitPriceCents))}</span>}
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <Stepper
                     value={line.quantity} min={0} max={MAX_QUANTITY} label={`${t.quantity}, ${name}`}
-                    onChange={(n) => setQuantity(line.productId, n)}
+                    onChange={(n) => setQuantity(line, n)}
                   />
                   {priced && <span className="title-m">{formatUsd(priced.unitPriceCents * line.quantity)}</span>}
                 </div>

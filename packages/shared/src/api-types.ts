@@ -45,6 +45,8 @@ export interface MenuProduct extends PriceTag {
   descriptionKm: string;
   imageUrl: string | null;
   available: boolean;
+  /** Lowest first. Empty when the customer doesn't choose. */
+  sugarLevels: number[];
 }
 
 export interface MenuCategory {
@@ -66,6 +68,8 @@ export interface QuoteLine {
   nameKm: string;
   imageUrl: string | null;
   quantity: number;
+  /** The sugar level picked, in percent, or null. */
+  sugar: number | null;
   unitPriceCents: number;
   /** Before the discount. */
   lineCents: number;
@@ -121,7 +125,7 @@ export interface AdminOrder {
   totalKhr: number;
   /** False when the message to the staff group couldn't be sent. */
   inTelegram: boolean;
-  items: { nameEn: string; quantity: number; lineCents: number; discountCents: number; discount: QuoteLine['discount'] }[];
+  items: { nameEn: string; quantity: number; sugar: number | null; lineCents: number; discountCents: number; discount: QuoteLine['discount'] }[];
   events: { status: OrderStatus; actor: Actor; actorName: string | null; at: string }[];
 }
 
@@ -137,6 +141,7 @@ export interface AdminProduct {
   priceKhr: number;
   imageUrl: string | null;
   available: boolean;
+  sugarLevels: number[];
   discount: { type: DiscountType; value: number } | null;
 }
 

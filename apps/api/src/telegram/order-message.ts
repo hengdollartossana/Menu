@@ -42,7 +42,8 @@ export function orderMessage({ order, items, events }: FullOrder, clock: CafeClo
   }[order.status] as [string, string];
 
   const lines = items.flatMap((i) => {
-    const line = [`${i.quantity} × ${i.nameEn}: ${formatUsd(i.unitPriceCents * i.quantity)}`];
+    const sugar = i.sugar === null ? '' : ` (${i.sugar}% sugar)`;
+    const line = [`${i.quantity} × ${i.nameEn}${sugar}: ${formatUsd(i.unitPriceCents * i.quantity)}`];
     if (i.discountCents && i.discountType && i.discountValue)
       line.push(`${discountName({ type: i.discountType, value: i.discountValue }, i.nameEn)}: ${formatUsd(-i.discountCents)}`);
     return line;

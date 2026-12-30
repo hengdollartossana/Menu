@@ -68,6 +68,7 @@ function toAdminOrder({ order, items, events }: FullOrder): AdminOrder {
     items: items.map((i) => ({
       nameEn: i.nameEn,
       quantity: i.quantity,
+      sugar: i.sugar,
       lineCents: i.unitPriceCents * i.quantity,
       discountCents: i.discountCents,
       discount: i.discountType && i.discountValue ? { type: i.discountType, value: i.discountValue } : null,

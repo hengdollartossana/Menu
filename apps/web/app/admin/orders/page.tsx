@@ -57,7 +57,7 @@ export default function OrdersPage() {
                 <td>Table {o.tableLabel}</td>
                 <td><span className="title-s">{o.customerName}</span><br /><span className="caption muted">{o.phone}</span></td>
                 <td>
-                  {o.items.map((i) => `${i.quantity} × ${i.nameEn}`).join(', ')}
+                  {o.items.map((i) => `${i.quantity} × ${i.nameEn}${i.sugar === null ? '' : ` (${i.sugar}% sugar)`}`).join(', ')}
                   {o.note && <><br /><span className="caption muted">Note: {o.note}</span></>}
                 </td>
                 <td className="right"><span className="title-s">{formatUsd(o.totalCents)}</span><br /><span className="caption muted">{formatKhr(o.totalKhr)}</span></td>
@@ -123,7 +123,7 @@ function OrderPanel({ order, onClose, refresh }: { order: AdminOrder; onClose: (
       <div className="summary body-m">
         {order.items.map((item, i) => (
           <div key={i} style={{ flexWrap: 'wrap' }}>
-            <span className="grow">{item.quantity} × {item.nameEn}</span>
+            <span className="grow">{item.quantity} × {item.nameEn}{item.sugar !== null && <span className="muted"> · {item.sugar}% sugar</span>}</span>
             <span>{formatUsd(item.lineCents)}</span>
             {item.discount && item.discountCents > 0 && (
               <span className="accent" style={{ flexBasis: '100%', display: 'flex', justifyContent: 'space-between' }}>

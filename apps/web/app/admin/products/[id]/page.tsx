@@ -30,7 +30,9 @@ function ProductForm({ product, categories, khrPerUsd }: { product?: AdminProduc
     descriptionEn: product?.descriptionEn ?? '',
     descriptionKm: product?.descriptionKm ?? '',
     available: product?.available ?? true,
+    sugarLevels: product?.sugarLevels ?? [],
   });
+  const [otherLevel, setOtherLevel] = useState('');
   /** Set once the product exists, so saving again after a failed upload doesn't add it twice. */
   const [savedId, setSavedId] = useState(product?.id);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -113,6 +115,11 @@ function ProductForm({ product, categories, khrPerUsd }: { product?: AdminProduc
             <textarea className="input" maxLength={500} lang="km" {...text('descriptionKm')} />
           </label>
           <hr className="divider" />
+          <SugarLevels
+            levels={form.sugarLevels} other={otherLevel} setOther={setOtherLevel}
+            onChange={(sugarLevels) => setForm({ ...form, sugarLevels })}
+          />
+          <hr className="divider" />
           <div className="row">
             <div className="grow">
               <p className="title-m">Available</p>
@@ -162,5 +169,59 @@ function ProductForm({ product, categories, khrPerUsd }: { product?: AdminProduc
         </section>
       </div>
     </form>
+  );
+}
+
+const PRESET_LEVELS = [0, 25, 30, 50, 70, 75, 100];
+const MAX_LEVELS = 6;
+
+/** Which sugar levels customers can pick for this product. None picked: no choice, as for food. */
+function SugarLevels({ levels, onChange, other, setOther }: {
+  levels: number[]; onChange: (levels: number[]) => void; other: string; setOther: (value: string) => void;
+}) {
+  const shown = [...new Set([...PRESET_LEVELS, ...levels])].sort((a, b) => a - b);
+  const full = levels.length >= MAX_LEVELS;
+  const toggle = (level: number) =>
+    onChange(levels.includes(level) ? levels.filter((l) => l !== level) : [...levels, level].sort((a, b) => a - b));
+  const typed = /^\d{1,3}$/.test(other.trim()) ? Number(other.trim()) : null;
+  const typedOk = typed !== null && typed <= 100 && !levels.includes(typed) && !full;
+  const add = () => {
+    if (!typedOk) return;
+    toggle(typed);
+    setOther('');
+  };
+  return (
+    <div className="stack" style={{ gap: 12 }}>
+      <div>
+        <p className="title-m">Sugar levels</p>
+        <p className="body-m muted">
+          {levels.length
+            ? `Customers pick one: ${levels.map((l) => `${l}%`).join(', ')}.`
+            : 'Customers don’t choose sugar. Pick levels for drinks.'}
+        </p>
+      </div>
+      <div className="chips" role="group" aria-label="Sugar levels">
+        {shown.map((level) => (
+          <button
+            type="button" className="chip" key={level} aria-pressed={levels.includes(level)}
+            disabled={full && !levels.includes(level)} onClick={() => toggle(level)}
+          >
+            {level}%
+          </button>
+        ))}
+      </div>
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <Field
+          label="Another level, in percent" inputMode="numeric" placeholder="40" maxLength={3} value={other}
+          onChange={(e) => setOther(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
+          hint={full ? `At most ${MAX_LEVELS} levels.` : ''}
+          error={other.trim() && typed !== null && typed > 100 ? 'At most 100' : ''}
+        />
+        <button type="button" className="btn small outline" disabled={!typedOk} onClick={add} style={{ marginBottom: full ? 30 : 0 }}>
+          Add
+        </button>
+      </div>
+    </div>
   );
 }

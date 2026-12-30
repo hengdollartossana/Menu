@@ -12,12 +12,22 @@ export const locationSchema = z.object({
   lng: z.number().min(-180).max(180),
 });
 
-export const cartLineSchema = z.object({ productId: uuid, quantity: z.int().min(1).max(50) });
+/** Sugar in percent of the usual amount. */
+const sugar = z.int().min(0).max(100);
+
+export const cartLineSchema = z.object({
+  productId: uuid,
+  quantity: z.int().min(1).max(50),
+  /** One of the product's sugar levels, or null for a product without them. */
+  sugar: sugar.nullable().default(null),
+});
+/** The same product with another sugar level is another line. */
+export const lineKey = (line: { productId: string; sugar?: number | null }) => `${line.productId}:${line.sugar ?? '-'}`;
 const cartLines = z
   .array(cartLineSchema)
   .min(1)
   .max(50)
-  .refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, 'Duplicate product');
+  .refine((lines) => new Set(lines.map(lineKey)).size === lines.length, 'Duplicate product');
 
 export const quoteSchema = z.object({ lines: cartLines });
 
@@ -56,6 +66,12 @@ export const productSchema = z.object({
   descriptionKm: optionalText(500),
   priceCents: z.int().min(1).max(1_000_000),
   available: z.boolean().default(true),
+  /** The sugar levels a customer can pick, lowest first. Empty: no choice, such as for food. */
+  sugarLevels: z
+    .array(sugar)
+    .max(6)
+    .default([])
+    .transform((levels) => [...new Set(levels)].sort((a, b) => a - b)),
 });
 export const productPatchSchema = z.object({ available: z.boolean() });
 

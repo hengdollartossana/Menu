@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: 'Order from your table and pay in cash',
   robots: { index: false },
 };
-export const viewport: Viewport = { themeColor: '#0E7490', viewportFit: 'cover' };
+export const viewport: Viewport = { themeColor: '#2271EC', viewportFit: 'cover' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

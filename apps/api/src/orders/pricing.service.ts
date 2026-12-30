@@ -45,9 +45,11 @@ export class PricingService {
     const quote: Quote = {
       lines: [], unavailableIds: [], subtotalCents: 0, discountCents: 0, totalCents: 0, totalKhr: 0,
     };
-    for (const { productId, quantity } of lines) {
+    for (const { productId, quantity, sugar } of lines) {
       const product = byId.get(productId);
-      if (!product?.available) {
+      // A sugar level the drink doesn't offer (any more) counts as unavailable, like a sold-out item.
+      const sugarOk = product?.sugarLevels.length ? sugar !== null && product.sugarLevels.includes(sugar) : sugar === null;
+      if (!product?.available || !sugarOk) {
         quote.unavailableIds.push(productId);
         continue;
       }
@@ -60,6 +62,7 @@ export class PricingService {
         nameKm: product.nameKm,
         imageUrl: this.storage.url(product.imageKey),
         quantity,
+        sugar,
         unitPriceCents: product.priceCents,
         lineCents,
         discountCents,

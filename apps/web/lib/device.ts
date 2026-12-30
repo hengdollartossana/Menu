@@ -22,7 +22,9 @@ const fresh = (at: number, hours: number) => Date.now() - at < hours * 3_600_000
 
 export function readCart(tableCode: string): CartLine[] {
   const saved = read<{ at: number; lines: CartLine[] }>(localStorage, `cafe.cart.${tableCode}`);
-  return saved && fresh(saved.at, CART_HOURS) ? saved.lines : [];
+  if (!saved || !fresh(saved.at, CART_HOURS)) return [];
+  // Carts saved before sugar levels existed have no sugar.
+  return saved.lines.map((l) => ({ ...l, sugar: l.sugar ?? null }));
 }
 export const writeCart = (tableCode: string, lines: CartLine[]) =>
   write(localStorage, `cafe.cart.${tableCode}`, { at: Date.now(), lines });

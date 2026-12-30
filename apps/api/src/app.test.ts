@@ -315,6 +315,37 @@ test('the customer’s note reaches the staff', async () => {
   assert.equal(body.orders.find((o) => o.number === plain)!.note, '');
 });
 
+test('drinks take one of their own sugar levels', async () => {
+  const product = { categoryId: ids.coffee, nameEn: 'Lemon tea', priceCents: 150 };
+  assert.equal((await api('POST', '/admin/products', { ...product, sugarLevels: [101] })).body.code, 'INVALID_INPUT');
+  const { body: created } = await api<{ id: string }>('POST', '/admin/products', { ...product, sugarLevels: [75, 30, 50, 30] });
+  const tea = created.id;
+  const { body: list } = await api<AdminProduct[]>('GET', '/admin/products');
+  assert.deepEqual(list.find((p) => p.id === tea)!.sugarLevels, [30, 50, 75]);
+  assert.deepEqual((await api<Menu>('GET', `/menu/${ids.code5}`)).body.products.find((p) => p.id === tea)!.sugarLevels, [30, 50, 75]);
+
+  // No level, a level the drink doesn't offer, or a level on food: not orderable.
+  const quote = async (lines: object[]) => (await api<Quote>('POST', '/quote', { lines })).body;
+  for (const line of [{ productId: tea, quantity: 1 }, { productId: tea, quantity: 1, sugar: 100 }, { productId: ids.rice, quantity: 1, sugar: 50 }])
+    assert.equal((await quote([line])).unavailableIds.length, 1, JSON.stringify(line));
+  // The same drink twice with different levels is two lines. Twice with the same level is refused.
+  const two = await quote([{ productId: tea, quantity: 1, sugar: 30 }, { productId: tea, quantity: 2, sugar: 75 }]);
+  assert.deepEqual(two.lines.map((l) => [l.sugar, l.quantity]), [[30, 1], [75, 2]]);
+  assert.equal(two.totalCents, 450);
+  const same = await api('POST', '/quote', { lines: [{ productId: tea, quantity: 1, sugar: 30 }, { productId: tea, quantity: 1, sugar: 30 }] });
+  assert.equal(same.body.code, 'INVALID_INPUT');
+
+  const { token, number } = await placeOrder({
+    lines: [{ productId: tea, quantity: 1, sugar: 50 }, { productId: ids.rice, quantity: 1 }], expectedTotalCents: 500,
+  });
+  await eventually(() => lastCall('sendMessage')?.text.includes(`#${number}`));
+  assert.match(lastCall('sendMessage').text, /1 × Lemon tea \(50% sugar\): \$1\.50\n1 × Fried rice with egg: \$3\.50/);
+  assert.deepEqual((await api<OrderView>('GET', `/orders/${token}`)).body.items.map((i) => i.sugar), [50, null]);
+  const { body } = await api<{ orders: AdminOrder[] }>('GET', '/admin/orders');
+  assert.deepEqual(body.orders.find((o) => o.number === number)!.items.map((i) => i.sugar), [50, null]);
+  await api('DELETE', `/admin/products/${tea}`);
+});
+
 test('admins can move orders too, with a late cancel', async () => {
   const { number } = await placeOrder();
   const { body } = await api<{ orders: AdminOrder[] }>('GET', '/admin/orders');
