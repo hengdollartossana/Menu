@@ -94,13 +94,13 @@ export function ZoneMap({ outside }: { outside?: boolean }) {
       <g clipPath="url(#zone-map)">
         <path fill="#EBF1F3" d="M0 0h326v240H0z" />
         <path fill="#fff" d="M0 150h326v16H0zM66 0h14v240H66zM214 0h18v240h-18zM0 52h326v10H0z" />
-        <rect x="246" y="180" width="90" height="70" rx="12" fill="#D5F0F5" />
+        <rect x="246" y="180" width="90" height="70" rx="12" fill="#DCE9FD" />
         <rect x="-10" y="-10" width="60" height="46" rx="8" fill="#DCE5E8" />
         <rect x="98" y="176" width="40" height="40" rx="8" fill="#DCE5E8" />
         <rect x="250" y="74" width="50" height="56" rx="8" fill="#DCE5E8" />
-        <circle opacity=".18" cx="147" cy="110" r="84" fill="#0E7490" />
-        <circle cx="147" cy="110" r="83" strokeWidth="2" stroke="#0E7490" />
-        <circle cx="147" cy="110" r="20" fill="#0E7490" />
+        <circle opacity=".18" cx="147" cy="110" r="84" fill="#2271EC" />
+        <circle cx="147" cy="110" r="83" strokeWidth="2" stroke="#2271EC" />
+        <circle cx="147" cy="110" r="20" fill="#2271EC" />
         <StorefrontIcon x="136" y="99" size={22} color="#fff" />
         {outside && (
           <>
