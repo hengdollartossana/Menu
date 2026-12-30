@@ -31,6 +31,8 @@ export const createOrderSchema = z.object({
   location: locationSchema,
   customerName: text(60),
   phone,
+  /** Optional request for the staff, such as "less sugar" or "no chili". */
+  note: optionalText(200),
   /** The total the customer saw. The server refuses the order if its own total differs. */
   expectedTotalCents: z.int().min(0),
   locale: z.enum(['en', 'km']).default('en'),

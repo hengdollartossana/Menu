@@ -88,6 +88,7 @@ export class OrdersService implements OnApplicationBootstrap, OnModuleDestroy {
           tableLabel: table.label,
           customerName: input.customerName,
           phone,
+          note: input.note,
           telegramUserId: customer?.telegramUserId,
           telegramName: customer?.name,
           locale: input.locale,
