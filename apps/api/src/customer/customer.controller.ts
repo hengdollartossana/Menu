@@ -57,6 +57,7 @@ export class CustomerController {
         descriptionKm: p.descriptionKm,
         imageUrl: this.storage.url(p.imageKey),
         available: p.available,
+        sugarLevels: p.sugarLevels,
         ...this.pricing.tag(p, running, settings.khrPerUsd),
       })),
     };
@@ -118,6 +119,7 @@ function toOrderView({ order, items, events }: FullOrder, cafePhone: string): Or
       nameEn: i.nameEn,
       nameKm: i.nameKm,
       quantity: i.quantity,
+      sugar: i.sugar,
       unitPriceCents: i.unitPriceCents,
       lineCents: i.unitPriceCents * i.quantity,
       discountCents: i.discountCents,

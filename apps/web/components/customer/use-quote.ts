@@ -1,4 +1,4 @@
-import type { Quote } from '@cafe/shared';
+import { lineKey, type Quote } from '@cafe/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { post } from '@/lib/api';
 import { usePoll } from '@/lib/use-poll';
@@ -22,6 +22,6 @@ export function useQuote() {
   /** False while the shown prices belong to an older cart. */
   const current =
     quote !== null && !quote.unavailableIds.length && quote.lines.length === lines.length &&
-    lines.every((l) => quote.lines.some((q) => q.productId === l.productId && q.quantity === l.quantity));
+    lines.every((l) => quote.lines.some((q) => lineKey(q) === lineKey(l) && q.quantity === l.quantity));
   return { quote, current, error, refresh, removed };
 }

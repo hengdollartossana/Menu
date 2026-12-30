@@ -56,6 +56,8 @@ export const products = pgTable(
     /** Object storage key. A value that starts with "/" is a sample picture served by the web app. */
     imageKey: text('image_key'),
     available: boolean('available').notNull().default(true),
+    /** Sugar levels in percent that customers pick from, lowest first. Empty: no choice. */
+    sugarLevels: integer('sugar_levels').array().notNull().default(sql`'{}'::integer[]`),
     createdAt: createdAt(),
   },
   (t) => [index().on(t.categoryId), check('products_price_positive', sql`${t.priceCents} > 0`)],
@@ -130,6 +132,8 @@ export const orderItems = pgTable(
     nameKm: text('name_km').notNull(),
     unitPriceCents: integer('unit_price_cents').notNull(),
     quantity: integer('quantity').notNull(),
+    /** The sugar level picked, in percent. Null for products without a choice. */
+    sugar: integer('sugar'),
     discountType: discountType('discount_type'),
     discountValue: integer('discount_value'),
     /** For the whole line. */

@@ -61,6 +61,7 @@ export class CatalogController {
         priceKhr: centsToKhr(p.priceCents, settings.khrPerUsd),
         imageUrl: this.storage.url(p.imageKey),
         available: p.available,
+        sugarLevels: p.sugarLevels,
         discount: best && { type: best.rule.type, value: best.rule.value },
       };
     });

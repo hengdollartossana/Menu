@@ -1,4 +1,4 @@
-import { formatUsd, type MenuProduct } from '@cafe/shared';
+import { formatUsd, lineKey, type MenuProduct } from '@cafe/shared';
 import { CaretLeftIcon } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -13,7 +13,11 @@ export function ProductView({ product }: { product: MenuProduct }) {
   const { t, locale } = useLocale();
   const { code, menu, lines, setQuantity } = useTable();
   const router = useRouter();
-  const inCart = lines.find((l) => l.productId === product.id)?.quantity ?? 0;
+  const levels = product.sugarLevels;
+  // Starts at the usual amount: 100% when offered, else the most sugar on offer.
+  const [sugar, setSugar] = useState<number | null>(levels.length ? (levels.includes(100) ? 100 : levels.at(-1)!) : null);
+  const line = { productId: product.id, sugar };
+  const inCart = lines.find((l) => lineKey(l) === lineKey(line))?.quantity ?? 0;
   const room = MAX_QUANTITY - inCart;
   const [quantity, setCount] = useState(1);
   const description = (locale === 'km' && product.descriptionKm) || product.descriptionEn;
@@ -34,6 +38,20 @@ export function ProductView({ product }: { product: MenuProduct }) {
           </div>
           <Prices item={product} large />
           {description && <p className="muted">{description}</p>}
+          {levels.length > 0 && (
+            <div className="stack" style={{ gap: 8, marginTop: 8 }} role="group" aria-label={t.sugar}>
+              <p className="title-m">{t.sugar}</p>
+              <div className="chips">
+                {levels.map((level) => (
+                  <button
+                    type="button" className="chip" key={level} aria-pressed={sugar === level} onClick={() => setSugar(level)}
+                  >
+                    {level}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
         <div className="bottom-bar">
           {menu.acceptingOrders ? (
@@ -45,7 +63,7 @@ export function ProductView({ product }: { product: MenuProduct }) {
               <button
                 type="button" className="btn block" disabled={room < 1}
                 onClick={() => {
-                  setQuantity(product.id, inCart + quantity);
+                  setQuantity(line, inCart + quantity);
                   router.replace(`/t/${code}`, { scroll: false });
                 }}
               >

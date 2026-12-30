@@ -53,7 +53,7 @@ export default function OrderPage() {
   }[status];
 
   const again = () => {
-    writeCart(tableCode!, order.items.flatMap(({ productId, quantity }) => (productId ? [{ productId, quantity }] : [])));
+    writeCart(tableCode!, order.items.flatMap(({ productId, quantity, sugar }) => (productId ? [{ productId, quantity, sugar }] : [])));
     router.push(`/t/${tableCode}/checkout`);
   };
 
@@ -78,7 +78,7 @@ export default function OrderPage() {
           </div>
           {order.items.map((item, i) => (
             <div key={i}>
-              <span>{item.quantity} × {nameIn(locale, item)}</span>
+              <span>{item.quantity} × {nameIn(locale, item)}{item.sugar !== null && ` (${t.sugarLevel(item.sugar)})`}</span>
               <span>{formatUsd(item.lineCents)}</span>
             </div>
           ))}

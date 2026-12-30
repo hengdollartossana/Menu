@@ -1,6 +1,6 @@
 'use client';
 
-import type { CartLine, Menu } from '@cafe/shared';
+import { type CartLine, lineKey, type Menu } from '@cafe/shared';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ApiFailure, get } from '@/lib/api';
 import { readCart, readSpot, type Spot, writeCart, writeSpot } from '@/lib/device';
@@ -9,11 +9,14 @@ import { usePoll } from '@/lib/use-poll';
 
 export const MAX_QUANTITY = 50;
 
+export type LineId = Pick<CartLine, 'productId' | 'sugar'>;
+
 interface TableState {
   code: string;
   menu: Menu;
   lines: CartLine[];
-  setQuantity: (productId: string, quantity: number) => void;
+  /** Sets how many of this product with this sugar level are in the cart. 0 takes the line out. */
+  setQuantity: (item: LineId, quantity: number) => void;
   setLines: (lines: CartLine[]) => void;
   /** True after a location check that passed. The server checks again when the order is placed. */
   inside: boolean;
@@ -46,12 +49,13 @@ export function TableProvider({ code, children }: { code: string; children: Reac
     [code],
   );
   const setQuantity = useCallback(
-    (productId: string, quantity: number) => {
+    ({ productId, sugar }: LineId, quantity: number) => {
       const n = Math.min(quantity, MAX_QUANTITY);
-      const exists = lines.some((l) => l.productId === productId);
-      if (n < 1) setLines(lines.filter((l) => l.productId !== productId));
-      else if (exists) setLines(lines.map((l) => (l.productId === productId ? { productId, quantity: n } : l)));
-      else setLines([...lines, { productId, quantity: n }]);
+      const key = lineKey({ productId, sugar });
+      const exists = lines.some((l) => lineKey(l) === key);
+      if (n < 1) setLines(lines.filter((l) => lineKey(l) !== key));
+      else if (exists) setLines(lines.map((l) => (lineKey(l) === key ? { ...l, quantity: n } : l)));
+      else setLines([...lines, { productId, sugar, quantity: n }]);
     },
     [lines, setLines],
   );

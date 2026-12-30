@@ -25,7 +25,7 @@ export default function ProductsPage() {
       <div className="card table-card">
         <table className="table">
           <thead>
-            <tr><th>Product</th><th>Category</th><th>Price</th><th>Discount</th><th>Available</th><th><span className="sr-only">Edit</span></th></tr>
+            <tr><th>Product</th><th>Category</th><th>Price</th><th>Sugar</th><th>Discount</th><th>Available</th><th><span className="sr-only">Edit</span></th></tr>
           </thead>
           <tbody>
             {products?.map((p) => (
@@ -33,6 +33,7 @@ export default function ProductsPage() {
                 <td><div className="row"><Photo src={p.imageUrl} /><span className="title-s">{p.nameEn}<br /><span className="caption muted">{p.nameKm}</span></span></div></td>
                 <td>{p.categoryName}</td>
                 <td><span className="title-s">{formatUsd(p.priceCents)}</span><br /><span className="caption muted">{formatKhr(p.priceKhr)}</span></td>
+                <td>{p.sugarLevels.length ? <span className="body-m">{p.sugarLevels.map((l) => `${l}%`).join(' · ')}</span> : <span className="muted">No choice</span>}</td>
                 <td>{p.discount ? <span className="discount-tag">{discountText(p.discount)}</span> : <span className="muted">None</span>}</td>
                 <td onClick={(e) => e.stopPropagation()}>
                   <Toggle

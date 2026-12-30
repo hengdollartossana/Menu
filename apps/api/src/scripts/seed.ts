@@ -12,6 +12,8 @@ const [existing] = await db.select({ n: count() }).from(products);
 if (existing!.n > 0) throw new Error('The menu already has products, so nothing was added.');
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+/** Categories whose products get a sugar choice in the sample menu. */
+const DRINKS = ['Coffee', 'Tea', 'Smoothies'];
 
 await db.transaction(async (tx) => {
   await tx
@@ -51,6 +53,7 @@ await db.transaction(async (tx) => {
     .values(
       list.map(([category, nameEn, nameKm, priceCents, image, descriptionEn, available = true], i) => ({
         categoryId: cat(category), nameEn, nameKm, priceCents, descriptionEn, available,
+        sugarLevels: DRINKS.includes(category) && nameEn !== 'Americano' ? [0, 30, 50, 75, 100] : [],
         imageKey: `/food/${image}.webp`,
         createdAt: new Date(start + i), // Keeps the order above.
       })),
