@@ -17,7 +17,10 @@ import { nameIn, useLocale } from '@/lib/use-locale';
 export default function MenuPage() {
   const { t, locale } = useLocale();
   const { code, menu, lines } = useTable();
-  const [tab, setTab] = useState<'categories' | 'discounts'>('categories');
+  const [chosenTab, setTab] = useState<'categories' | 'discounts'>('categories');
+  // No discounts today, no Discounts tab. Also leaves the tab if the last discount ends while it's open.
+  const hasDiscounts = menu.products.some((p) => p.discount);
+  const tab = hasDiscounts ? chosenTab : 'categories';
   const [categoryId, setCategoryId] = useState(menu.categories[0]?.id);
   const [search, setSearch] = useState('');
   const list = useRef<HTMLDivElement>(null);
@@ -55,16 +58,18 @@ export default function MenuPage() {
           />
           <MagnifyingGlassIcon size={24} aria-hidden />
         </div>
-        <div className="tabs" role="tablist">
-          {(['categories', 'discounts'] as const).map((name) => (
-            <button
-              type="button" role="tab" className="tab" key={name} aria-selected={tab === name}
-              onClick={() => { setTab(name); setSearch(''); }}
-            >
-              {t[name]}
-            </button>
-          ))}
-        </div>
+        {hasDiscounts && (
+          <div className="tabs" role="tablist">
+            {(['categories', 'discounts'] as const).map((name) => (
+              <button
+                type="button" role="tab" className="tab" key={name} aria-selected={tab === name}
+                onClick={() => { setTab(name); setSearch(''); }}
+              >
+                {t[name]}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="menu-body">
           {tab === 'categories' && !words && (
             <nav className="rail" aria-label={t.categories}>
