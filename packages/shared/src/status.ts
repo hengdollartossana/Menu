@@ -35,3 +35,8 @@ export function nextStatuses(from: OrderStatus, actor: Actor): readonly OrderSta
   if (actor === 'SYSTEM') return from === 'PENDING' ? ['EXPIRED'] : [];
   return [];
 }
+
+/** Orders that are on the table: waiting, approved, cooking or ready. */
+export const OPEN_STATUSES: readonly OrderStatus[] = ['PENDING', 'APPROVED', 'COOKING', 'READY'];
+/** An order can be marked paid once the cafe has taken it, until it is closed. */
+export const PAYABLE_STATUSES: readonly OrderStatus[] = ['APPROVED', 'COOKING', 'READY'];

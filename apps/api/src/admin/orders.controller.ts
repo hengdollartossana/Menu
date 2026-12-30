@@ -48,9 +48,16 @@ export class AdminOrdersController {
     await this.orders.move(id, body.from, body.to, 'ADMIN', null);
     return toAdminOrder(await this.orders.full({ id }));
   }
+
+  @Post(':id/paid')
+  @HttpCode(200)
+  async paid(@Param('id', ParseUUIDPipe) id: string): Promise<AdminOrder> {
+    await this.orders.markPaid(id, 'ADMIN', null);
+    return toAdminOrder(await this.orders.full({ id }));
+  }
 }
 
-function toAdminOrder({ order, items, events }: FullOrder): AdminOrder {
+export function toAdminOrder({ order, items, events }: FullOrder): AdminOrder {
   return {
     id: order.id,
     number: order.number,
@@ -65,6 +72,7 @@ function toAdminOrder({ order, items, events }: FullOrder): AdminOrder {
     totalCents: order.totalCents,
     totalKhr: order.totalKhr,
     inTelegram: order.telegramMessageId !== null,
+    paid: order.paidAt ? { at: order.paidAt.toISOString(), actor: order.paidActor ?? 'ADMIN', actorName: order.paidBy } : null,
     items: items.map((i) => ({
       nameEn: i.nameEn,
       quantity: i.quantity,

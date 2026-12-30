@@ -1,15 +1,15 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import {
   type AdminSettings, type AdminTable, type AdminTelegram, type SettingsInput, settingsSchema, type StaffInput, staffSchema,
-  tableSchema,
+  tableSchema, OPEN_STATUSES,
 } from '@cafe/shared';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNotNull, min, sql } from 'drizzle-orm';
 import { randomToken } from '../common/crypto.js';
 import { AppError } from '../common/errors.js';
 import { type Settings, SettingsService } from '../common/settings.service.js';
 import { valid } from '../common/zod.pipe.js';
 import { DB, type Database } from '../db/database.js';
-import { cafeTables, staff } from '../db/schema.js';
+import { cafeTables, orders, staff } from '../db/schema.js';
 import { TelegramService } from '../telegram/telegram.service.js';
 import { AdminGuard } from './auth.js';
 
@@ -38,9 +38,29 @@ export class CafeController {
 
   @Get('tables')
   async listTables(): Promise<AdminTable[]> {
-    const rows = await this.db.select().from(cafeTables).orderBy(asc(cafeTables.createdAt));
+    const [rows, open] = await Promise.all([
+      this.db.select().from(cafeTables).orderBy(asc(cafeTables.createdAt)),
+      this.db
+        .select({
+          tableId: orders.tableId,
+          orders: count(),
+          since: min(orders.createdAt),
+          unpaidCents: sql<number>`coalesce(sum(${orders.totalCents}) filter (where ${orders.paidAt} is null), 0)::int`,
+          unpaidKhr: sql<number>`coalesce(sum(${orders.totalKhr}) filter (where ${orders.paidAt} is null), 0)::int`,
+        })
+        .from(orders)
+        .where(and(isNotNull(orders.tableId), inArray(orders.status, [...OPEN_STATUSES]), sql`not (${orders.status} = 'PENDING' and ${orders.expiresAt} <= now())`))
+        .groupBy(orders.tableId),
+    ]);
+    const busy = new Map(open.map((o) => [o.tableId, o]));
     return rows
-      .map(({ id, label, code }) => ({ id, label, code }))
+      .map(({ id, label, code }): AdminTable => {
+        const b = busy.get(id);
+        return {
+          id, label, code,
+          busy: b ? { orders: b.orders, since: b.since!.toISOString(), unpaidCents: b.unpaidCents, unpaidKhr: b.unpaidKhr } : null,
+        };
+      })
       .sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }));
   }
 
@@ -52,14 +72,14 @@ export class CafeController {
       .onConflictDoNothing({ target: cafeTables.label })
       .returning();
     if (!row) throw new AppError('IN_USE', `There is already a table ${body.label}.`);
-    return { id: row.id, label: row.label, code: row.code };
+    return { id: row.id, label: row.label, code: row.code, busy: null };
   }
 
   @Post('tables/:id/new-code')
   async replaceCode(@Param('id', ParseUUIDPipe) id: string): Promise<AdminTable> {
     const [row] = await this.db.update(cafeTables).set({ code: newCode() }).where(eq(cafeTables.id, id)).returning();
     if (!row) throw new AppError('NOT_FOUND', 'It may have been deleted already.');
-    return { id: row.id, label: row.label, code: row.code };
+    return { id: row.id, label: row.label, code: row.code, busy: null };
   }
 
   @Delete('tables/:id')

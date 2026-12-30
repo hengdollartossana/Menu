@@ -10,7 +10,7 @@ import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { AdminOrder, AdminProduct, AdminTelegram, Menu, OrderView, Quote } from '@cafe/shared';
+import type { AdminOrder, AdminProduct, AdminTable, AdminTelegram, Menu, OrderView, Quote } from '@cafe/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { eq, sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -257,7 +257,7 @@ test('an order goes from Telegram approval to completed', async () => {
   assert.equal(view.status, 'COMPLETED');
   assert.ok(view.approvedAt && view.cookingAt && view.readyAt);
   assert.ok(!JSON.stringify(view).includes('Sokha') && !JSON.stringify(view).includes('012'));
-  await eventually(() => lastCall('editMessageText')?.text.includes('Paid in cash. Closed by Dara'));
+  await eventually(() => /Closed by Dara at .*\n[^]*Paid at \d\d:\d\d, taken by Dara$/.test(lastCall('editMessageText')?.text));
   assert.deepEqual(lastCall('editMessageText').reply_markup.inline_keyboard, []);
 });
 
@@ -399,6 +399,46 @@ test('admins can move orders too, with a late cancel', async () => {
   assert.equal(done.status, 'CANCELLED');
   assert.equal(done.events.length, 4);
   assert.deepEqual((await api('GET', '/admin/orders?day=2020-01-01')).body.orders, []);
+});
+
+test('staff mark an order paid before it is done, and tables show who still owes', async () => {
+  const tables = async () => (await api<AdminTable[]>('GET', '/admin/tables')).body.find((t) => t.code === ids.code6)!;
+  const before = (await tables()).busy;
+  const { number } = await placeOrder({ tableCode: ids.code6 });
+  await eventually(() => lastCall('sendMessage')?.text.includes(`#${number}`));
+  const busy = (await tables()).busy!;
+  assert.equal(busy.orders, (before?.orders ?? 0) + 1);
+  assert.equal(busy.unpaidCents, (before?.unpaidCents ?? 0) + 750);
+
+  // Not before the cafe takes the order.
+  assert.match((await press(`${number}:PAID`), lastCall('answerCallbackQuery').text), /pending, so it can't be marked paid/);
+  await press(`${number}:PENDING:APPROVED`);
+  await eventually(() => lastCall('editMessageText')?.text.includes(`#${number} approved`));
+  const approved = lastCall('editMessageText');
+  assert.match(approved.text, /<b>Not paid yet<\/b>$/);
+  assert.deepEqual(approved.reply_markup.inline_keyboard[1].map((b: { text: string }) => b.text), ['Mark paid']);
+
+  await press(approved.reply_markup.inline_keyboard[1][0].callback_data);
+  assert.match(lastCall('answerCallbackQuery').text, /is paid/);
+  await press(`${number}:PAID`);
+  assert.match(lastCall('answerCallbackQuery').text, /already paid/);
+  await eventually(() => /Paid at \d\d:\d\d, taken by Dara$/.test(lastCall('editMessageText')?.text));
+  assert.equal(lastCall('editMessageText').reply_markup.inline_keyboard.length, 1);
+  assert.equal((await tables()).busy!.unpaidCents, before?.unpaidCents ?? 0);
+
+  const { body } = await api<{ orders: AdminOrder[] }>('GET', '/admin/orders');
+  const order = body.orders.find((o) => o.number === number)!;
+  assert.deepEqual([order.paid!.actor, order.paid!.actorName], ['STAFF', 'Dara']);
+  assert.equal((await api('POST', `/admin/orders/${order.id}/paid`)).body.code, 'STATUS_CHANGED');
+
+  // Closing keeps who took the money.
+  await press(`${number}:APPROVED:COOKING`);
+  await press(`${number}:COOKING:READY`);
+  await eventually(() => lastCall('editMessageText')?.text.includes(`#${number} ready`));
+  assert.equal(lastCall('editMessageText').reply_markup.inline_keyboard[0][0].text, 'Done');
+  const { body: done } = await api<AdminOrder>('POST', `/admin/orders/${order.id}/move`, { from: 'READY', to: 'COMPLETED' });
+  assert.equal(done.paid!.at, order.paid!.at);
+  assert.equal((await tables()).busy?.orders ?? 0, before?.orders ?? 0);
 });
 
 test('an order still goes through while Telegram is down', async () => {

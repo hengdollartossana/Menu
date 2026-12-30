@@ -1,8 +1,8 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import {
-  type Actor, type CreateOrderInput, distanceMeters, formatDistance, nextStatuses, normalizePhone, type OrderStatus,
+  type Actor, type CreateOrderInput, distanceMeters, formatDistance, nextStatuses, normalizePhone, type OrderStatus, PAYABLE_STATUSES,
 } from '@cafe/shared';
-import { and, asc, count, desc, eq, gt, inArray, isNull, lte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { randomToken } from '../common/crypto.js';
 import { AppError } from '../common/errors.js';
 import { type Settings, SettingsService } from '../common/settings.service.js';
@@ -142,7 +142,17 @@ export class OrdersService implements OnApplicationBootstrap, OnModuleDestroy {
     const moved = await this.db.transaction(async (tx) => {
       const [order] = await tx
         .update(orders)
-        .set({ status: to })
+        .set(
+          // Closing an order as done means the cash was taken, if nobody marked it paid before.
+          to === 'COMPLETED'
+            ? {
+              status: to,
+              paidAt: sql`coalesce(${orders.paidAt}, ${now})`,
+              paidActor: sql`coalesce(${orders.paidActor}, ${actor}::actor_type)`,
+              paidBy: sql`case when ${orders.paidAt} is null then ${actorName}::text else ${orders.paidBy} end`,
+            }
+            : { status: to },
+        )
         .where(
           and(
             eq(orders.id, orderId),
@@ -165,6 +175,23 @@ export class OrdersService implements OnApplicationBootstrap, OnModuleDestroy {
     this.timers.delete(orderId);
     this.notify(orderId);
     return moved;
+  }
+
+  /** Marks that the customer paid, before the order is closed. Only one press counts. */
+  async markPaid(orderId: string, actor: Actor, actorName: string | null) {
+    const [paid] = await this.db
+      .update(orders)
+      .set({ paidAt: new Date(), paidActor: actor, paidBy: actorName })
+      .where(and(eq(orders.id, orderId), isNull(orders.paidAt), inArray(orders.status, [...PAYABLE_STATUSES])))
+      .returning();
+    if (!paid) {
+      const [current] = await this.db.select().from(orders).where(eq(orders.id, orderId));
+      if (!current) throw new AppError('NOT_FOUND', 'No such order');
+      if (current.paidAt) throw new AppError('STATUS_CHANGED', `Order #${current.number} is already paid.`);
+      throw new AppError('STATUS_CHANGED', `Order #${current.number} is ${current.status.toLowerCase()}, so it can't be marked paid.`);
+    }
+    this.notify(orderId);
+    return paid;
   }
 
   async full(where: { id: string } | { token: string } | { number: number }): Promise<FullOrder> {

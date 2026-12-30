@@ -10,7 +10,7 @@ import { SettingsService } from '../common/settings.service.js';
 import { DB, type Database } from '../db/database.js';
 import { orders, staff } from '../db/schema.js';
 import { OrdersService } from '../orders/orders.service.js';
-import { decodeMove, orderMessage } from './order-message.js';
+import { decodeMove, decodePaid, orderMessage } from './order-message.js';
 import { TelegramApi, TelegramError, type TelegramMessage, type TelegramUpdate, type TelegramUser } from './telegram-api.js';
 
 const RETRY_SECONDS = [2, 10, 30, 120];
@@ -119,6 +119,22 @@ export class TelegramService implements OnApplicationBootstrap {
       .from(staff)
       .where(and(eq(staff.telegramUserId, String(query.from.id)), eq(staff.approved, true)));
     if (!member) return answer("You're not on the staff list, so you can't change orders. Ask the admin to add you.", true);
+
+    const paidNumber = decodePaid(query.data ?? '');
+    if (paidNumber !== null) {
+      let orderId: string | undefined;
+      try {
+        const { order } = await this.orders.full({ number: paidNumber });
+        orderId = order.id;
+        await this.orders.markPaid(order.id, 'STAFF', member.name);
+        await answer(`Order #${paidNumber} is paid.`);
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+        await answer(error.message, true);
+        if (orderId) void this.sync(orderId);
+      }
+      return;
+    }
 
     const move = decodeMove(query.data ?? '');
     if (!move) return answer('This button is no longer in use.', true);
