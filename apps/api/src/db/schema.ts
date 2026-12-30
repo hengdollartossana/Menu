@@ -134,6 +134,10 @@ export const orders = pgTable(
     expiresAt: at('expires_at').notNull(),
     telegramChatId: bigint('telegram_chat_id', { mode: 'number' }),
     telegramMessageId: integer('telegram_message_id'),
+    /** When the customer paid. Null until then. Closing an order as paid and done also sets it. */
+    paidAt: at('paid_at'),
+    paidActor: actorType('paid_actor'),
+    paidBy: text('paid_by'),
     createdAt: createdAt(),
   },
   (t) => [index().on(t.createdAt), index().on(t.status), index().on(t.tableId, t.phone)],

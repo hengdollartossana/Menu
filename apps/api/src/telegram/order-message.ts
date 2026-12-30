@@ -1,5 +1,5 @@
 import {
-  type DiscountType, formatDistance, formatKhr, formatPhone, formatUsd, nextStatuses, type OrderStatus,
+  type DiscountType, formatDistance, formatKhr, formatPhone, formatUsd, nextStatuses, type OrderStatus, PAYABLE_STATUSES,
 } from '@cafe/shared';
 import type { CafeClock } from '../common/cafe-clock.js';
 import type { FullOrder } from '../orders/orders.service.js';
@@ -27,7 +27,16 @@ export function decodeMove(data: string): { number: number; from: OrderStatus; t
   return match && { number: Number(match[1]), from: match[2] as OrderStatus, to: match[3] as OrderStatus };
 }
 
-export function orderMessage({ order, items, events }: FullOrder, clock: CafeClock) {
+/** "1042:PAID". Marking paid twice is refused by the database, so it needs no status. */
+export const encodePaid = (number: number) => `${number}:PAID`;
+
+export function decodePaid(data: string): number | null {
+  const match = /^(\d{1,9}):PAID$/.exec(data);
+  return match ? Number(match[1]) : null;
+}
+
+export function orderMessage(full: FullOrder, clock: CafeClock) {
+  const { order, items, events } = full;
   const last = events.findLast((e) => e.status === order.status);
   const by = `by ${last?.actorName ?? 'the admin'} at ${last ? clock.time(last.at) : ''}`;
   const minutes = Math.round((order.expiresAt.getTime() - order.createdAt.getTime()) / 60_000);
@@ -36,7 +45,7 @@ export function orderMessage({ order, items, events }: FullOrder, clock: CafeClo
     APPROVED: [`Order #${order.number} approved`, `Approved ${by}`],
     COOKING: [`Order #${order.number} cooking`, `Started ${by}`],
     READY: [`Order #${order.number} ready`, `Marked ready ${by}`],
-    COMPLETED: [`Order #${order.number} completed`, `Paid in cash. Closed ${by}`],
+    COMPLETED: [`Order #${order.number} completed`, `Closed ${by}`],
     CANCELLED: [`Order #${order.number} cancelled`, `Cancelled ${by}`],
     EXPIRED: [`Order #${order.number} expired`, `Nobody answered within ${minutes} minutes`],
   }[order.status] as [string, string];
@@ -62,11 +71,27 @@ export function orderMessage({ order, items, events }: FullOrder, clock: CafeClo
     ...lines.map(escapeHtml),
     '',
     `<b>Cash: ${formatUsd(order.totalCents)} or ${formatKhr(order.totalKhr)}</b>`,
+    ...payment(full, clock),
   ].join('\n');
 
+  const paid = order.paidAt !== null;
   const buttons = nextStatuses(order.status, 'STAFF').map((to): InlineButton => ({
     ...BUTTONS[to]!,
+    ...(to === 'COMPLETED' && paid ? { text: 'Done' } : {}),
     callback_data: encodeMove(order.number, order.status, to),
   }));
-  return { text, parse_mode: 'HTML', reply_markup: { inline_keyboard: buttons.length ? [buttons] : [] } };
+  const payButton: InlineButton[] = !paid && PAYABLE_STATUSES.includes(order.status)
+    ? [{ text: 'Mark paid', style: 'primary', callback_data: encodePaid(order.number) }]
+    : [];
+  const rows = [buttons, payButton].filter((row) => row.length);
+  return { text, parse_mode: 'HTML', reply_markup: { inline_keyboard: rows } };
+}
+
+function payment({ order }: FullOrder, clock: CafeClock): string[] {
+  if (order.paidAt) {
+    const who = order.paidActor === 'STAFF' ? order.paidBy ?? 'staff' : 'the admin';
+    const refund = order.status === 'CANCELLED' ? '. Give the money back' : '';
+    return [`Paid at ${clock.time(order.paidAt)}, taken by ${escapeHtml(who)}${refund}`];
+  }
+  return PAYABLE_STATUSES.includes(order.status) ? ['<b>Not paid yet</b>'] : [];
 }

@@ -138,6 +138,8 @@ export interface AdminOrder {
   totalKhr: number;
   /** False when the message to the staff group couldn't be sent. */
   inTelegram: boolean;
+  /** Null while the customer hasn't paid. */
+  paid: { at: string; actor: Actor; actorName: string | null } | null;
   items: { nameEn: string; quantity: number; sugar: number | null; includes: SetItem[]; lineCents: number; discountCents: number; discount: QuoteLine['discount'] }[];
   events: { status: OrderStatus; actor: Actor; actorName: string | null; at: string }[];
 }
@@ -195,6 +197,15 @@ export interface AdminTable {
   id: string;
   label: string;
   code: string;
+  /** Null when the table is free: no order on it is waiting, being made or being served. */
+  busy: {
+    orders: number;
+    /** When the oldest open order came in. */
+    since: string;
+    /** What the open orders still owe. */
+    unpaidCents: number;
+    unpaidKhr: number;
+  } | null;
 }
 
 export interface AdminTelegram {

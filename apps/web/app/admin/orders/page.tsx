@@ -1,8 +1,8 @@
 'use client';
 
-import { type AdminOrder, formatDistance, formatKhr, formatUsd, nextStatuses, ORDER_STATUSES, type OrderStatus } from '@cafe/shared';
+import { type AdminOrder, formatDistance, formatKhr, formatUsd, nextStatuses, ORDER_STATUSES, type OrderStatus, PAYABLE_STATUSES } from '@cafe/shared';
 import {
-  BellRingingIcon, CheckCircleIcon, CheckIcon, CookingPotIcon, HourglassMediumIcon, PaperPlaneTiltIcon, WarningIcon, XCircleIcon,
+  BellRingingIcon, CheckCircleIcon, CheckIcon, CookingPotIcon, CurrencyCircleDollarIcon, HourglassMediumIcon, PaperPlaneTiltIcon, WarningIcon, XCircleIcon,
 } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { dayText, discountText, PageHeader, Problem, timeText, useAction, useData } from '@/components/admin/parts';
@@ -12,17 +12,19 @@ import { texts } from '@/lib/i18n';
 import { includesIn } from '@/lib/use-locale';
 
 const LABELS = texts.en.status;
+const unpaid = (o: AdminOrder) => !o.paid && PAYABLE_STATUSES.includes(o.status);
 
 export default function OrdersPage() {
   const [day, setDay] = useState('');
   const { data, error, refresh } = useData<{ day: string; today: string; orders: AdminOrder[] }>(
     `/admin/orders${day ? `?day=${day}` : ''}`, 10,
   );
-  const [filter, setFilter] = useState<OrderStatus | 'ALL'>('ALL');
+  const [filter, setFilter] = useState<OrderStatus | 'ALL' | 'UNPAID'>('ALL');
   const [openId, setOpenId] = useState<string | null>(null);
 
   const orders = data?.orders ?? [];
-  const shown = filter === 'ALL' ? orders : orders.filter((o) => o.status === filter);
+  const shown = filter === 'ALL' ? orders : orders.filter((o) => (filter === 'UNPAID' ? unpaid(o) : o.status === filter));
+  const owed = orders.filter(unpaid);
   const open = orders.find((o) => o.id === openId);
   const isToday = !data || data.day === data.today;
 
@@ -42,7 +44,17 @@ export default function OrdersPage() {
             <span className="caption">{status === 'ALL' ? orders.length : orders.filter((o) => o.status === status).length}</span>
           </button>
         ))}
+        <button type="button" className="chip" aria-pressed={filter === 'UNPAID'} onClick={() => setFilter('UNPAID')}>
+          Not paid
+          <span className="caption">{owed.length}</span>
+        </button>
       </div>
+      {owed.length > 0 && (
+        <p className="notice wait body-m">
+          <CurrencyCircleDollarIcon size={20} aria-hidden />
+          {owed.length} {owed.length === 1 ? 'order has' : 'orders have'} not paid yet: {formatUsd(owed.reduce((n, o) => n + o.totalCents, 0))} or {formatKhr(owed.reduce((n, o) => n + o.totalKhr, 0))}.
+        </p>
+      )}
       <div className="card table-card">
         <table className="table">
           <thead>
@@ -62,7 +74,11 @@ export default function OrdersPage() {
                   {o.note && <><br /><span className="caption muted">Note: {o.note}</span></>}
                 </td>
                 <td className="right"><span className="title-s">{formatUsd(o.totalCents)}</span><br /><span className="caption muted">{formatKhr(o.totalKhr)}</span></td>
-                <td><StatusBadge status={o.status} label={LABELS[o.status]} /></td>
+                <td>
+                  <StatusBadge status={o.status} label={LABELS[o.status]} />
+                  {unpaid(o) && <><br /><span className="caption unpaid">Not paid</span></>}
+                  {o.paid && o.status !== 'COMPLETED' && <><br /><span className="caption muted">Paid</span></>}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -87,8 +103,8 @@ const EVENTS: Record<OrderStatus, { text: string; Icon: typeof CheckIcon }> = {
   EXPIRED: { text: 'Expired without an answer', Icon: HourglassMediumIcon },
 };
 
-function eventText({ status, actor, actorName }: AdminOrder['events'][number]) {
-  const { text } = EVENTS[status];
+function eventText({ status, actor, actorName }: { status: OrderStatus | 'PAID'; actor: AdminOrder['events'][number]['actor']; actorName: string | null }) {
+  const text = status === 'PAID' ? 'Marked paid' : EVENTS[status].text;
   if (actor === 'CUSTOMER') return `${text} by the customer`;
   if (actor === 'STAFF') return `${text} by ${actorName ?? 'staff'} in Telegram`;
   return actor === 'ADMIN' ? `${text} in the dashboard` : text;
@@ -98,6 +114,16 @@ function OrderPanel({ order, onClose, refresh }: { order: AdminOrder; onClose: (
   const { busy, error, run } = useAction();
   const [confirming, setConfirming] = useState(false);
   const next = nextStatuses(order.status, 'ADMIN');
+  const markPaid = async () => {
+    await run(() => post(`/admin/orders/${order.id}/paid`));
+    await refresh();
+  };
+  // Paying when the order is closed is part of closing it, so it only shows up apart when it came first.
+  const paidEarly = order.paid && !order.events.some((e) => e.status === 'COMPLETED' && e.at === order.paid!.at);
+  const history = [
+    ...order.events,
+    ...(paidEarly ? [{ status: 'PAID' as const, ...order.paid! }] : []),
+  ].sort((a, b) => a.at.localeCompare(b.at));
   const move = async (to: OrderStatus) => {
     await run(() => post(`/admin/orders/${order.id}/move`, { from: order.status, to }));
     setConfirming(false);
@@ -139,9 +165,12 @@ function OrderPanel({ order, onClose, refresh }: { order: AdminOrder; onClose: (
         <hr className="divider" style={{ margin: '8px 0', display: 'block' }} />
         <div className="title-m"><span>Cash to collect</span><span>{formatUsd(order.totalCents)}</span></div>
         <div className="muted"><span /><span>{formatKhr(order.totalKhr)}</span></div>
+        {unpaid(order) && <div className="title-s unpaid"><span>Not paid yet</span></div>}
+        {order.paid && <div className="title-s accent"><span>Paid at {timeText(order.paid.at)}</span></div>}
+        {order.paid && order.status === 'CANCELLED' && <div className="title-s unpaid"><span>Cancelled after paying: give the money back</span></div>}
       </div>
       <Problem error={error} />
-      {next.length > 0 && (
+      {(next.length > 0 || unpaid(order)) && (
         <div className="actions">
           {confirming ? (
             <>
@@ -150,21 +179,28 @@ function OrderPanel({ order, onClose, refresh }: { order: AdminOrder; onClose: (
               <button type="button" className="btn small dangerous" disabled={busy} onClick={() => move('CANCELLED')}>Yes, cancel</button>
             </>
           ) : (
-            next.toReversed().map((to) => (
-              <button
-                type="button" key={to} className={`btn small ${to === 'CANCELLED' ? 'outline' : ''}`} disabled={busy}
-                onClick={() => (to === 'CANCELLED' ? setConfirming(true) : move(to))}
-              >
-                {MOVES[to]}
-              </button>
-            ))
+            <>
+              {next.toReversed().map((to) => (
+                <button
+                  type="button" key={to} className={`btn small ${to === 'CANCELLED' ? 'outline' : ''}`} disabled={busy}
+                  onClick={() => (to === 'CANCELLED' ? setConfirming(true) : move(to))}
+                >
+                  {to === 'COMPLETED' && order.paid ? 'Done' : MOVES[to]}
+                </button>
+              ))}
+              {unpaid(order) && (
+                <button type="button" className="btn small outline" disabled={busy} onClick={markPaid}>
+                  <CurrencyCircleDollarIcon size={18} aria-hidden /> Mark paid
+                </button>
+              )}
+            </>
           )}
         </div>
       )}
       <section className="stack" style={{ gap: 12 }}>
         <h3 className="title-m">History</h3>
-        {order.events.map((event, i) => {
-          const { Icon } = EVENTS[event.status];
+        {history.map((event, i) => {
+          const Icon = event.status === 'PAID' ? CurrencyCircleDollarIcon : EVENTS[event.status].Icon;
           return (
             <div className="event body-m" key={i}>
               <span className="marker"><Icon size={18} aria-hidden /></span>
